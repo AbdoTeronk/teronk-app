@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    
+    <!-- ─── Security Headers (defense-in-depth) ────────────────────────────
+         V38: the Content-Security-Policy meta tag was REMOVED from
+         index.html. The authoritative CSP is now the HTTP response
+         header configured in firebase.json
+         (hosting.headers[source="**"].Content-Security-Policy).
+
+         Two CSP sources on the same document creates complexity and —
+         worse — the previous meta CSP used broad wildcards
+         (`connect-src https: wss:`, `img-src https:`) that contradicted
+         the strict allowlist in the HTTP header. Browsers merge CSP
+         policies by intersection (most restrictive wins), so the
+         practical impact was nil, but the weaker policy was misleading
+         to auditors and a future refactor could have flipped which
+         one was the effective policy. Keeping a single source of truth
+         (the HTTP header) closes that ambiguity.
+
+         If you ever need to serve the app from a host that doesn't
+         apply the firebase.json headers (e.g. a static preview),
+         restore this meta tag but mirror the firebase.json value
+         exactly — do NOT use broad wildcards.
+
+         Security headers are sent by the hosting/server response, not by
+         HTML meta tags. Keeping them in firebase.json avoids invalid meta
+         directives and makes the production policy authoritative.
+    -->
+
+    <!-- PWA / Mobile -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f5c2e" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a110a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Teronk" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <!-- SEO -->
+    <meta name="description" content="تيرونك — السوق الزراعي الذكي لبيع وشراء المحاصيل والمعدات الزراعية والموارد والخدمات اللوجستية" />
+    <meta name="keywords" content="تيرونك, teronk, سوق زراعي, محاصيل, معدات زراعية, اراضي زراعية, نقل زراعي, مصر, السعودية, الإمارات" />
+    <meta name="author" content="Teronk" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow" />
+    <meta name="application-name" content="Teronk" />
+    <meta name="format-detection" content="telephone=no, email=no, address=no" />
+    <meta name="msapplication-TileColor" content="#0f5c2e" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="تيرونك — السوق الزراعي الذكي" />
+    <meta property="og:title" content="تيرونك — السوق الزراعي الذكي" />
+    <meta property="og:description" content="السوق الزراعي الذكي لبيع وشراء المحاصيل والمعدات الزراعية والموارد والخدمات اللوجستية" />
+    <meta property="og:image" content="https://teronk.web.app/cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Teronk — Agricultural Marketplace" />
+    <meta property="og:url" content="https://teronk.web.app/" />
+    <meta property="og:locale" content="ar_AR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="es_ES" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="تيرونك — السوق الزراعي الذكي" />
+    <meta name="twitter:description" content="السوق الزراعي الذكي لبيع وشراء المحاصيل والمعدات الزراعية" />
+    <meta name="twitter:image" content="https://teronk.web.app/cover.png" />
+
+    <!-- Icons & Manifest -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="mask-icon" href="/favicon.svg" color="#0f5c2e" />
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- Canonical -->
+    <!-- FIX (audit): was pointing at the teronkabdo-org.web.app Firebase
+         default domain while every other SEO surface in this project
+         (robots.txt, sitemap.xml, firebase.json CSP/headers, and the
+         dynamic per-page SEO effect in src/hooks/use-products.ts) uses
+         https://teronk.web.app — a mismatched canonical splits SEO signal
+         between two domains. Aligned to teronk.com. -->
+    <link rel="canonical" href="https://teronk.web.app/" />
+
+    <!-- DNS prefetch & preconnect — performance -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
+    <link rel="dns-prefetch" href="https://res.cloudinary.com" />
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+
+    <!-- Fonts — V48: non-blocking load for faster First Contentful Paint on slow 3G.
+         display=swap prevents FOIT (invisible text). The async pattern avoids
+         render-blocking the CSS download. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500&display=swap" />
+    <!-- V50: Font stylesheet loaded with media="print" for non-blocking. The
+         media switch to 'all' is now handled by csp-init.ts (external script)
+         instead of the inline onload handler that required 'unsafe-inline'. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500&display=swap" media="print" id="google-fonts-css" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500&display=swap" /></noscript>
+
+    <!-- Structured data — Organization -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "Teronk Agricultural Hub",
+      "alternateName": "تيرونك",
+      "url": "https://teronk.web.app/",
+      "logo": "https://teronk.web.app/icons/icon-512.png",
+      "description": "السوق الزراعي الذكي لبيع وشراء المحاصيل والمعدات الزراعية"
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Teronk Agricultural Hub",
+      "url": "https://teronk.web.app/",
+      "inLanguage": ["ar", "en", "fr", "es"]
+    }
+    </script>
+
+    <title>تيرونك — السوق الزراعي الذكي</title>
+
+    <!-- V50 CSP HARDENING: Pre-hydration init moved to external script.
+         This allows removing 'unsafe-inline' from script-src directive.
+         Theme detection + font activation now in /csp-init.js (plain JS, not TS) -->
+    <script src="/csp-init.js"></script>
+      <meta name="google-site-verification" content="e-Ba43_oFxoYTeoH6Joun_0Wb09jnNhU0-RRwAmX-NU" />
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">تخطَّ إلى المحتوى الرئيسي</a>
+    <div id="root"></div>
+
+    <noscript>
+      <div style="padding:2rem;text-align:center;font-family:system-ui,sans-serif;direction:rtl">
+        <h1>تيرونك — السوق الزراعي الذكي</h1>
+        <p>يجب تفعيل JavaScript لاستخدام التطبيق. الرجاء تفعيله من إعدادات المتصفح.</p>
+        <p style="margin-top:1rem"><strong>Teronk</strong> requires JavaScript to run. Please enable it in your browser settings.</p>
+      </div>
+    </noscript>
+
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

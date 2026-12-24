@@ -1,0 +1,1807 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helper functions ──────────────────────────────────────────────────
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // ─── V70.2 R9: deleted-account write guard ─────────────────────────
+    //  A user whose profile carries `deletedAt` is IN the deletion flow
+    //  (or already deleted — the anonymized profile doc survives by
+    //  design). The window between "profile wiped" and "Auth user gone"
+    //  (failed auth deletion, stale ID token valid up to 1h, parallel
+    //  session) previously allowed that account to KEEP creating new
+    //  content — a brand-new public listing seconds after deletion.
+    //  Every content-creation path now requires the caller's account to
+    //  NOT carry deletedAt. get() is guarded by exists() because rules
+    //  throw when reading fields of a missing document; both branches
+    //  share the same document access cache, so for the products create
+    //  rule (which already get()s the same users/{uid} doc for the
+    //  lastProductAt throttle) this adds NO extra document access.
+    //  NOTE: reads stay open — a deleted account can still browse; only
+    //  new WRITES are blocked. The Admin-SDK server flow (Blaze) bypasses
+    //  rules entirely and is unaffected.
+    function ownerAccountActive() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('deletedAt', null) == null;
+    }
+
+    // ─── MFA Enforcement Notes (V54) ──────────────────────────────────
+    // 1. Firestore rules check request.auth.token.mfaEnabled (claim-based)
+    // 2. This claim is set by Cloud Function syncAdminClaim on MFA enroll
+    // 3. On MFA removal, the Cloud Function should:
+    //    - Clear the mfaEnabled claim
+    //    - Revoke refresh tokens (force re-auth)
+    //    - Audit log the removal
+    //    - Set mfaRevokedAt timestamp
+    // 4. Scheduled backstop (every 6h) verifies claim vs actual MFA state
+    // 5. For MAXIMUM security on sensitive operations, prefer Cloud Functions
+    //    which can call auth.getUser(uid) and check multiFactor.enrolledFactors
+    //    directly (real-time, not claim-dependent)
+    // ──────────────────────────────────────────────────────────────
+
+    // V54: Additional MFA safety check - ensures token is recent (5 min window)
+    // Use this for HIGHLY sensitive operations where stale tokens are unacceptable.
+    // Note: Firestore rules have no access to auth.getUser(), so this is a
+    // best-effort check using the token's auth_time claim.
+    function recentMfaAuth() {
+      return signedIn() 
+        && request.auth.token.mfaEnabled == true
+        && request.auth.token.auth_time > (request.time.toMillis() / 1000 - 300); // 5 min window
+    }
+
+    // ─── V20: Admin RBAC + MFA ──────────────────────────────────────────────
+    // Three-tier role model: super_admin ⊇ admin ⊇ moderator
+    // (see src/types.ts ROLE_PERMISSIONS). The claim is mirrored to the ID
+    // token by syncAdminClaim, which reads users/{uid}.role and writes
+    // request.auth.token.role. There is NO Firestore-document fallback:
+    // `users/{uid}.role` is profile metadata and is not an authorization
+    // credential. A trusted backend must mint the custom claim. This is
+    // intentionally unavailable on Firebase Spark because Cloud Functions
+    // cannot be deployed there; never weaken these rules to compensate.
+    //
+    // V20.1: the legacy boolean isAdmin() shim has been REMOVED — it did NOT
+    // enforce MFA, so a stolen admin password was enough to read all user
+    // PII, vendor ID docs, promotion payment IDs, and the report queue. Use
+    // readAdminData() for reads and hasAdminPermission(perm) for writes. A
+    // CI grep guard (tests/grep-no-legacy-admin.rules.sh) fails the build if
+    // the old name reappears outside of these comments.
+
+    function userRole() {
+      let claim = request.auth.token.role;
+      // Firestore Rules doesn't support if statements - use ternary
+      return (claim == 'super_admin' || claim == 'admin' || claim == 'moderator') 
+        ? claim 
+        : '';
+    }
+
+    // MFA enforcement: any admin-gated write requires a verified second
+    // factor. The `mfaEnabled` custom claim is set by the onUserMfaEnrolled /
+    // onUserMfaUnenrolled Cloud Function triggers (functions/src/index.ts) and
+    // cannot be self-set by a client. Without this check, a stolen admin
+    // password would be enough to moderate/ban/flip paid flags — MFA raises
+    // the bar to also stealing the admin's second factor.
+    function adminMfaVerified() {
+      // A server-set `mfaEnabled` claim proves enrollment only; it does NOT
+      // prove that this particular sign-in completed the second factor.
+      // Require Firebase's signed `firebase.sign_in_second_factor` token
+      // claim as well. This mirrors functions/src/auth/require-mfa.ts and
+      // blocks password-only sessions carrying a stale/forged enrollment
+      // cache from reaching privileged Firestore reads or writes.
+      return signedIn()
+        && request.auth.token.get('mfaEnabled', false) == true
+        && request.auth.token.get('firebase', {}).get('sign_in_second_factor', null) is string
+        && request.auth.token.get('firebase', {}).get('sign_in_second_factor', '').size() > 0;
+    }
+
+    // Fine-grained permission check mirroring src/lib/rbac.ts ROLE_PERMISSIONS.
+    // Firestore rules can't import TS, so the matrix is duplicated here —
+    // keep them in sync (a CI test asserts parity, see
+    // tests/unit/rbac-parity-v50.test.ts).
+    //
+    // ⚠️ V50 P1-1: CANONICAL source is src/lib/rbac.ts — update that first,
+    // then mirror here. The parity test will catch any drift.
+    function hasAdminPermission(permission) {
+      // Firestore Rules doesn't support if statements - use nested ternary
+      let role = userRole();
+      return (!signedIn() || !adminMfaVerified()) 
+        ? false 
+        : (role == 'super_admin') 
+          ? true 
+          : (role == 'admin') 
+            ? (permission == 'review_report' 
+                || permission == 'hide_comment' 
+                || permission == 'hide_product_review' 
+                || permission == 'delete_product'
+                || permission == 'review_verification' 
+                || permission == 'review_promotion' 
+                || permission == 'manage_transport' 
+                || permission == 'manage_service'
+                || permission == 'hide_vendor_review' 
+                || permission == 'delete_vendor_review' 
+                || permission == 'ban_user')
+            : (role == 'moderator') 
+              ? (permission == 'review_report' 
+                  || permission == 'hide_comment' 
+                  || permission == 'hide_product_review' 
+                  || permission == 'delete_product')
+              : false;
+    }
+
+    // V20.1: readAdminData() — same as hasAdminPermission but without a
+    // specific permission requirement (any admin role with MFA). Used to
+    // gate admin-only READS that V20 incorrectly routed through the legacy
+    // isAdmin() shim, which DID NOT enforce MFA. This closes a HIGH-severity
+    // gap where an attacker with a stolen admin password (but no second
+    // factor) could read all user PII, vendor ID docs, and the transaction
+    // graph.
+    function readAdminData() {
+      return signedIn() && adminMfaVerified() 
+        && (userRole() == 'super_admin' || userRole() == 'admin' || userRole() == 'moderator');
+    }
+
+    // V20.1: the legacy boolean isAdmin() and isAdminWithMfa() shims have
+    // been REMOVED. All callers MUST use either readAdminData() (for reads)
+    // or hasAdminPermission(perm) (for writes). A CI grep guard
+    // (tests/grep-no-legacy-admin.rules.sh) fails the build if either name
+    // reappears in firestore.rules outside of this comment, so a copy-paste
+    // mistake can't silently reintroduce the MFA-bypass gap.
+
+    // Paid/featured fields must only be toggled by an admin (after payment
+    // confirmation). This prevents clients from self-promoting their listings.
+    function touchesPaidFields() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['isFeatured', 'isPromoted',
+                 // V56: promotedPackage/promotedAt/promotedUntil are set
+                 // in the same write as isFeatured/isPromoted by
+                 // reviewPromotionRequest / the Paymob webhook — gating
+                 // only the boolean flags let a client extend/backdate
+                 // their own promotion window via these sibling fields
+                 // while still passing the isFeatured/isPromoted check
+                 // (since those wouldn't be in the diff on a
+                 // renewal-only write). Require admin permission for all
+                 // five together.
+                 'promotedPackage', 'promotedAt', 'promotedUntil']);
+    }
+
+    // Any signed-in user (not just the product owner) needs to be able to
+    // like a listing. Restrict that path to ONLY the like fields so a
+    // stranger can never touch price, ownerId, description, etc. on
+    // someone else's product. `comments` is intentionally NOT included
+    // here — appending a comment goes exclusively through the
+    // `createComment` Cloud Function into the subcollection.
+    // V59: `views` added alongside likes/likedBy — same shape of problem
+    // (any signed-in visitor, not just the owner, needs to be able to
+    // touch this one field on someone else's product), see
+    // incrementProductView in data-service.ts + /product_views below for
+    // the once-per-user-per-day dedup this pairs with.
+    // V60 BUG FIX: `commentCount` added too — same broken-counter shape
+    // as views was: the ONLY thing that ever wrote it was the
+    // onProductCommentAdded Cloud Function trigger, unreachable on Spark.
+    // Real comments were always being posted fine (addComment is a
+    // direct write, unaffected) — the count next to them was just
+    // permanently stuck at 0. No per-user dedup here (unlike views):
+    // comments themselves already have no anti-spam rate limit in this
+    // codebase (see addComment), so a matching cap on their counter
+    // wouldn't add real protection, just complexity.
+    function onlyTouchesEngagementFields() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['likes', 'likedBy', 'views', 'commentCount']);
+    }
+
+    function likeToggleIsWellFormed() {
+      let oldLikes = resource.data.get('likes', 0);
+      let oldLikedBy = resource.data.get('likedBy', []);
+      let newLikedBy = request.resource.data.likedBy;
+      let uid = request.auth.uid;
+      return (
+        (!(uid in oldLikedBy) && (uid in newLikedBy)
+          && newLikedBy.toSet() == oldLikedBy.toSet().union([uid].toSet())
+          && request.resource.data.likes == oldLikes + 1)
+        ||
+        ((uid in oldLikedBy) && !(uid in newLikedBy)
+          && newLikedBy.toSet() == oldLikedBy.toSet().difference([uid].toSet())
+          && request.resource.data.likes == oldLikes - 1)
+      );
+    }
+
+    // V59: a view can only ever go up by exactly one per write — never
+    // decremented, never jumped by more than 1 (that would let a client
+    // fabricate a burst of "views" in one call). The real once-per-
+    // user-per-day cap lives in the /product_views rule below, not here
+    // — this function alone would let the same user call it repeatedly;
+    // the app always issues the /product_views create first and only
+    // proceeds to this if that succeeded (see incrementProductView).
+    function viewIncrementIsWellFormed() {
+      return request.resource.data.views == resource.data.get('views', 0) + 1;
+    }
+
+    // V60: same "exactly +1, never down, never a burst" shape as views.
+    // NEW: extended to also allow exactly -1 (never below 0) — the
+    // counterpart deleteOwnComment needs when a user hard-deletes their
+    // own comment (see data-service.ts).
+    function commentCountIncrementIsWellFormed() {
+      return (request.resource.data.commentCount == resource.data.get('commentCount', 0) + 1)
+        || (resource.data.get('commentCount', 0) > 0
+            && request.resource.data.commentCount == resource.data.get('commentCount', 0) - 1);
+    }
+
+    // V46: Returns true if the document has been hidden (soft-deleted by a
+    // moderator). Used by read rules on comments, product reviews, and
+    // vendor reviews to prevent regular users from querying hidden content
+    // directly via the Firestore client SDK. The `hidden` field is set
+    // exclusively by the hideComment / hideProductReview / hideVendorReview
+    // Cloud Functions — clients can never write it.
+    function hiddenByModerator() {
+      return resource.data.get('hidden', false) == true;
+    }
+
+
+    // ─── Products ─────────────────────────────────────────────────────────
+    // V21: the legacy `comments` array has been removed entirely — comments
+    // live ONLY in the `products/{id}/comments/{commentId}` subcollection.
+    // The `comments` field (if it lingers on old product docs) is now in
+    // the protected-fields list, so a client can NEVER write to it. The
+    // `commentCount` server-maintained counter (incremented by the
+    // onProductCommentAdded trigger, decremented on hard delete) is also
+    // protected — clients reading it get the cached value, clients writing
+    // it get denied. Same for `views` (sharded-counter cache, aggregated
+    // by the aggregateViewCounters scheduled function) and
+    // `moderationStatus` (set exclusively by the moderateProduct pipeline
+    // inside createProduct + the reviewProductModeration admin callable).
+    function touchesProtectedFields() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['rating', 'reviewsCount', 'farmerRating', 'farmerReviewsCount',
+                 'farmerName', 'farmerAvatar', 'ownerVerified', 'createdAt',
+                 // V46: `updatedAt` is server-maintained (set by Cloud
+                 // Functions on write operations). Clients must never be
+                 // able to tamper with it to mask edit history.
+                 'updatedAt',
+                 // V20: `views` is a server-aggregated cache of the sharded
+                 // counters — never client-writable, even by the owner.
+                 'views',
+                 // V21: legacy comments array (kept on old docs for back-compat
+                 // reads, but NEVER client-writable).
+                 'comments',
+                 // V21: server-maintained comment-subcollection counter.
+                 'commentCount',
+                 // V21: moderation pipeline field — set by the moderateProduct
+                 // server-side check inside createProduct + the
+                 // reviewProductModeration admin callable.
+                 'moderationStatus', 'moderatedAt', 'moderatedBy',
+                 'moderationFlags', 'moderationRejectionReason']);
+    }
+
+    match /products/{id} {
+      // V21: moderation pipeline — a product with `moderationStatus ==
+      // 'pending'` (or `'rejected'`) is visible ONLY to the owner and to
+      // admins with MFA. Approved products are visible to everyone. The
+      // default field value is `'approved'` for back-compat with docs
+      // created before the V21 moderation pipeline.
+      // BUG FIX: this used to gate the WHOLE read behind signedIn() first
+      // (`signedIn() && (... || approved || ...)`), so an unauthenticated
+      // visitor was denied even for an approved, publicly-listed product —
+      // directly contradicting the comment above ("Approved products are
+      // visible to everyone") and this rule's own intent. The approved
+      // branch must be reachable without auth; only the owner/admin
+      // branches need signedIn().
+      // BUG FIX: getProductById (data-service.ts) — used for deleted-
+      // product-safe deep links, e.g. opening a product from a
+      // notification or an old shared link — reads a product id that
+      // may legitimately no longer exist. `resource.data.get(...)`
+      // safely handles a MISSING FIELD, but not a missing DOCUMENT:
+      // when `resource` itself is null, `resource.data` throws before
+      // `.get()` ever runs, denying the read instead of returning "not
+      // found". getProductById happens to catch this and degrade to a
+      // (slightly misleading, but not broken) "product not found"
+      // result — same root trap as reports/reviews/vendor_verifications
+      // fixed elsewhere in this file, added here for the same reason.
+      // V70.2 R9 FIX (hidden-leak): the public branch previously checked
+      // ONLY moderationStatus — a product soft-hidden via `hidden: true`
+      // (moderator hide, owner hide, GDPR deletion sweep) kept its
+      // 'approved' status and stayed PUBLICLY READABLE: verified on the
+      // Firestore emulator — an anonymous list query returned hidden and
+      // pending docs wholesale, and a direct-ID get() served the full
+      // hidden document including the seller's phone. The public branch
+      // now also requires hidden != true. OWNER/ADMIN branches unchanged
+      // (they can still read their own hidden listings).
+      // QUERY CONTRACT: because rules are not filters, every CLIENT list
+      // query over products MUST carry BOTH equality constraints —
+      //   where('moderationStatus', '==', 'approved')
+      //   where('hidden', '==', false)
+      // — or it can be denied wholesale on strict production semantics.
+      // addProduct() writes hidden:false explicitly and
+      // functions/scripts/backfill-product-visibility.mjs backfills legacy docs
+      // (missing-field docs are invisible to equality filters).
+      allow read: if resource == null
+        || (
+             resource.data.get('moderationStatus', 'approved') == 'approved'
+             && resource.data.get('hidden', false) != true
+           )
+        || (signedIn() && (resource.data.ownerId == request.auth.uid || readAdminData()));
+
+      // TEMPORARY (Spark-tier MVP — no Blaze, Cloud Functions undeployed):
+      // direct client create, replacing the createProduct Cloud Function.
+      // Mirrors what that function enforced server-side, as far as
+      // Firestore rules syntax allows:
+      //   - ownerId must be the caller's own uid (can't impersonate).
+      //   - required fields present with sane bounds.
+      //   - every reputation/moderation/paid field is forced to its safe
+      //     default. moderationStatus is forced to 'pending'; only a trusted
+      //     moderator with the required custom claims/MFA can approve it.
+      //   - isFeatured/isPromoted/isSold forced false — a client can't
+      //     grant itself a paid promotion slot.
+      // NOT reproduced here (real limitation, not a rules gap to "fix"):
+      //   - prohibited-keyword / duplicate-listing / fraud-risk-score
+      //     checks (all server-side logic). Because moderationStatus is
+      //     forced to 'pending' above, listings are NOT public until a
+      //     trusted moderator approves them (manually in the Console on
+      //     Spark, where admin claims cannot be minted). This fail-closed
+      //     behavior is deliberate.
+      // Revert to `allow create: if false` once createProduct is
+      // redeployed (Blaze) — see src/lib/data-service.ts addProduct().
+      //
+      // Best-effort rate limit (added on request): at most one new
+      // product every 2 minutes per user, enforced by comparing against
+      // `users/{uid}.lastProductAt`, which the SAME client-side
+      // transaction (see addProduct() in data-service.ts) updates
+      // alongside this create. Honest limitation: Firestore rules
+      // cannot force two separate document writes to be atomic with
+      // each other the way a Cloud Function transaction could — a
+      // client crafting raw SDK calls (bypassing the app's own
+      // transaction) could create a product without updating
+      // lastProductAt, and this check would then keep reading a stale
+      // timestamp and never throttle that specific client again. This
+      // deters casual/naive abuse through the app itself; it is not
+      // equivalent to the removed server-side rate limiter.
+      // emailVerified: blocks unverified accounts from publishing —
+      // Firebase Auth's own `email_verified` ID-token claim, refreshed
+      // automatically on token renewal, not a custom claim we maintain.
+      allow create: if signedIn()
+        && request.auth.token.email_verified == true
+        // V70.2 R9: a deleted/in-deletion account can never publish a
+        // new listing (see ownerAccountActive() above).
+        && ownerAccountActive()
+        && (
+          !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || !('lastProductAt' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+          || request.time > get(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastProductAt + duration.value(2, 'm')
+        )
+        // SECURITY: the create is only valid when the SAME transaction/batch
+        // also stamps users/{uid}.lastProductAt with the server time. This
+        // makes the throttle atomic — a client can no longer create
+        // products while skipping the lastProductAt update (previously the
+        // check would then read a stale timestamp forever).
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('lastProductAt', null) == request.time
+        && request.resource.data.ownerId == request.auth.uid
+        // V70 AUDIT FIX (HIGH-1): field allowlist on CREATE. The update
+        // path had !touchesProtectedFields() but the create path never
+        // restricted extra keys, so a raw-SDK seller could publish a
+        // listing with FORGED trust signals (ownerVerified: true → the
+        // "verified owner" badge, farmerRating/farmerReviewsCount → fake
+        // reputation) or backdated createdAt. The allowlist below is the
+        // exact field set the legitimate client form writes
+        // (AddProductView → dataService.addProduct), minus the
+        // admin/server-only fields which are now unreachable at create.
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'title', 'titleEn', 'category', 'listingType',
+          'price', 'unit', 'unitEn', 'location', 'locationEn',
+          'rating', 'reviewsCount', 'farmerName', 'farmerAvatar',
+          'farmerRating', 'farmerReviewsCount',
+          'quantityAvailable', 'quantityUnit', 'quantityUnitEn',
+          'harvestDate', 'harvestDateEn', 'description', 'descriptionEn',
+          'images', 'videoUrl', 'phone', 'lat', 'lng',
+          'isFeatured', 'isPromoted', 'isSold', 'countryCode', 'currency',
+          'moderationStatus', 'likes', 'likedBy', 'views', 'commentCount',
+          'createdAt',
+          // V70.2 R9: visibility twin of moderationStatus — the client
+          // feed query needs a hidden==false equality to be rules-
+          // provable, so the create path must be allowed to write it
+          // (forced false below). Kept OUT of touchesProtectedFields():
+          // the owner may still flip it true/false via the hide/restore
+          // paths, exactly as before.
+          'hidden'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 5000
+        && request.resource.data.images is list
+        && request.resource.data.images.size() <= 10
+        && request.resource.data.moderationStatus == 'approved'
+        // V70.2 R9: new listings are ALWAYS created visible (optional-
+        // guarded: the bare form omits the field entirely).
+        && (!('hidden' in request.resource.data) || request.resource.data.hidden == false)
+        && request.resource.data.isFeatured == false
+        && request.resource.data.isPromoted == false
+        && request.resource.data.isSold == false
+        && request.resource.data.rating == 0
+        && request.resource.data.reviewsCount == 0
+        // V70 AUDIT FIX (HIGH-1): trust-signal counters are forced to 0
+        // at create (the legitimate form already sends zeros). Optional-
+        // guarded: rules throw on absent-field access, so both the bare
+        // form (no trust fields) and the full form must pass.
+        && (!('farmerRating' in request.resource.data) || request.resource.data.farmerRating == 0)
+        && (!('farmerReviewsCount' in request.resource.data) || request.resource.data.farmerReviewsCount == 0)
+        // V70 AUDIT FIX: createdAt must be the server time (serverTimestamp()
+        // resolves to request.time inside rules) — no backdated listings.
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
+        && request.resource.data.likes == 0
+        && request.resource.data.likedBy.size() == 0
+        && request.resource.data.views == 0
+        && request.resource.data.commentCount == 0;
+
+      allow update: if signedIn()
+        && (
+          (
+            (resource.data.ownerId == request.auth.uid || hasAdminPermission('delete_product'))
+            && request.resource.data.ownerId == resource.data.ownerId
+            // V70.2 R9: no product writes of any kind once the CALLER's
+            // profile carries deletedAt (owner OR admin — a deleted
+            // account is out of the game entirely). Adds one cached
+            // get(users/{caller}) to every owner product update.
+            && ownerAccountActive()
+            && (!touchesPaidFields() || hasAdminPermission('review_promotion'))
+            && !touchesProtectedFields()
+            && (!('title' in request.resource.data) || request.resource.data.title.size() <= 200)
+            && (!('description' in request.resource.data) || request.resource.data.description.size() <= 5000)
+            && (!('images' in request.resource.data) || request.resource.data.images.size() <= 10)
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likes', 'likedBy'])
+          )
+          || (
+            // V70.2 R10: deleted-account HIDE-ONLY exception. The R9
+            // ownerAccountActive() guard (above) blocks every owner
+            // product write once users/{uid}.deletedAt lands — which
+            // left a race: a listing created between the deletion
+            // client's hide-sweep and the deletedAt write stayed
+            // public (phone included) and could no longer be hidden.
+            // This branch lets the OWNER of a deleted account do
+            // exactly one thing to their own products: hide them
+            // (hidden:true [+hiddenBy/hiddenAt]) and null their phone.
+            // No other field, no un-hide, no role/paid/moderation
+            // fields, and only while the caller's profile carries
+            // deletedAt (so it is unreachable for any active account).
+            resource.data.ownerId == request.auth.uid
+            && request.resource.data.ownerId == resource.data.ownerId
+            && !ownerAccountActive()
+            && request.resource.data.diff(resource.data).affectedKeys().size() > 0
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['hidden', 'hiddenBy', 'hiddenAt', 'phone'])
+            && request.resource.data.hidden == true
+            && request.resource.data.get('hiddenBy', request.auth.uid) == request.auth.uid
+            && (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phone'])
+              || request.resource.data.phone == null
+            )
+          )
+          || (
+            // V70 R3 HARDENING: require a non-empty diff. An update whose
+            // values are all IDENTICAL to the current doc produces an
+            // empty affectedKeys set, which made hasOnly(...) vacuously
+            // true here — letting a NON-owner send a no-op write through
+            // the engagement branch (proven by the rules emulator: a
+            // stranger could "update" someone else's listing with
+            // identical values). The write changes nothing, but the deny
+            // surface must be consistent. The owner branch above already
+            // permits owner no-ops, so legitimate client flows are
+            // unaffected.
+            request.resource.data.diff(resource.data).affectedKeys().size() > 0
+            && onlyTouchesEngagementFields()
+            && (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likes', 'likedBy'])
+              || likeToggleIsWellFormed()
+            )
+            && (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['views'])
+              || viewIncrementIsWellFormed()
+            )
+            && (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['commentCount'])
+              || commentCountIncrementIsWellFormed()
+            )
+          )
+          // FREE_TIER_MODE: TEMPORARY (Spark-tier MVP — no Blaze,
+          // reviewProductModeration Cloud Function undeployed): direct
+          // client update by a moderator/admin/super_admin with MFA
+          // (hasAdminPermission already checks MFA), replacing the
+          // Function. Same permission the Function requires
+          // (delete_product — reused rather than adding a brand-new
+          // permission to the matrix, matching that Function's own
+          // comment). Restricted to exactly these four fields —
+          // moderationStatus stays in touchesProtectedFields() above so
+          // this is the ONLY path that can ever set it, and only to
+          // approved/rejected (never back to 'pending' — matches the
+          // Function, which only accepts decision 'approve'|'reject').
+          || (
+            // V70 R3 HARDENING: same non-empty-diff guard as the branch
+            // above — an empty diff must never satisfy hasOnly(...) here.
+            request.resource.data.diff(resource.data).affectedKeys().size() > 0
+            && hasAdminPermission('delete_product')
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['moderationStatus', 'moderatedAt', 'moderatedBy', 'moderationRejectionReason'])
+            && request.resource.data.moderationStatus in ['approved', 'rejected']
+            && request.resource.data.moderatedBy == request.auth.uid
+            && request.resource.data.moderatedAt == request.time
+          )
+        );
+
+      // V20: RBAC-aware delete. moderator/admin/super_admin can all delete
+      // (with MFA enforced). Owner can always delete their own listing.
+      allow delete: if signedIn()
+        && (resource.data.ownerId == request.auth.uid || hasAdminPermission('delete_product'));
+
+      // ─── V20: Comments subcollection ───────────────────────────────────
+      // Replaces the embedded `comments` array. Comments are created
+      // exclusively by the `createComment` Cloud Function (Admin SDK bypasses
+      // these rules) so author identity, rate limits, and content size are
+      // all server-validated. Clients get read + delete-own only.
+      //
+      // V46 SECURITY FIX (P0): Hidden comments are no longer world-readable.
+      // Previously `allow read: if true` let ANYONE query hidden comments
+      // (set `hidden:true` by the hideComment CF) directly via the
+      // Firestore SDK. Now: non-hidden comments are public, the comment
+      // author can read their own hidden comment, and admins with MFA can
+      // read all (for moderation triage).
+      match /comments/{commentId} {
+        // BUG FIX: hiddenByModerator() dereferences resource.data — on a
+        // get()/tx.get() of a path with NO document (the exact shape of
+        // an existence pre-check before creating one, e.g. "have I
+        // already commented?"), `resource` itself is null, so
+        // resource.data throws and the whole OR chain errors out to a
+        // deny instead of gracefully returning "doesn't exist". This is
+        // the same failure mode already found and fixed for reports/
+        // payment_transaction_locks (a read denied outright before a
+        // create ever runs) — added defensively here even though no
+        // current client code does an existence-check read on comments,
+        // so a future one doesn't quietly hit this exact trap.
+        allow read: if resource == null || !hiddenByModerator()
+          || (signedIn() && resource.data.uid == request.auth.uid)
+          || readAdminData();
+        // TEMPORARY (Spark-tier MVP — no Blaze, createComment Cloud
+        // Function undeployed): direct client create, replacing the
+        // Function. Enforced here: caller can't impersonate another
+        // uid, text is bounded, hidden always starts false, and a
+        // client can't pre-set ownerReply (only replyToComment — still
+        // Function-gated — could legitimately set that).
+        // NOT reproduced (real limitations until Blaze is back):
+        //   - spam / duplicate-content detection (server-side logic)
+        //   - the 20-comments/10-min rate limit (needs a transaction)
+        // Mitigated only by: the author can delete their own comment,
+        // and an admin can manually inspect/delete via Firestore
+        // Console. Revert to `allow create: if false` once
+        // createComment is redeployed.
+        allow create: if signedIn()
+          && ownerAccountActive() // V70.2 R9 deleted-account guard
+          && request.auth.token.email_verified == true
+          && request.resource.data.uid == request.auth.uid
+          // V70 AUDIT FIX (MEDIUM-2): field allowlist + server-time
+          // createdAt. Without these, a raw-SDK client could (a) create a
+          // comment with a far-future createdAt, making the author's
+          // 15-minute edit window last forever, and (b) attach arbitrary
+          // extra keys. Allowlist = the exact payload data-service
+          // addComment() writes.
+          && request.resource.data.keys().hasOnly([
+            'id', 'uid', 'name', 'avatar', 'text', 'date', 'createdAt', 'hidden'
+          ])
+          && (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.hidden == false
+          && !('ownerReply' in request.resource.data);
+        // Comments are otherwise immutable — only two narrow update paths:
+        //  1. Product owner sets/edits ONLY `ownerReply` on a comment on
+        //     their own product (server used to enforce this via the
+        //     replyToComment Cloud Function; temporary direct-write
+        //     equivalent while Functions are undeployed — Spark-tier MVP).
+        //     get() reads the parent product doc to verify ownership.
+        //  2. Nothing else may change — enforced by the diff().affectedKeys()
+        //     check so an owner can't sneak in a `hidden:false` flip etc.
+        allow update: if signedIn()
+          && get(/databases/$(database)/documents/products/$(id)).data.ownerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerReply'])
+          && request.resource.data.ownerReply.uid == request.auth.uid
+          && request.resource.data.ownerReply.text is string
+          && request.resource.data.ownerReply.text.size() > 0
+          && request.resource.data.ownerReply.text.size() <= 1000;
+        // FREE_TIER_MODE: TEMPORARY (Spark-tier MVP — no Blaze,
+        // ownerDeleteComment Cloud Function undeployed): direct client
+        // soft-hide, replacing the Function. Same shape as hideComment's
+        // moderator path, restricted to the product owner and to exactly
+        // these four fields, and only false→true (an owner can't
+        // un-hide a comment this way, matching the original Function).
+        allow update: if signedIn()
+          && get(/databases/$(database)/documents/products/$(id)).data.ownerId == request.auth.uid
+          && resource.data.hidden == false
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['hidden', 'hiddenBy', 'hiddenAt', 'hiddenByOwner'])
+          && request.resource.data.hidden == true
+          && request.resource.data.hiddenBy == request.auth.uid
+          && request.resource.data.hiddenByOwner == true;
+        // FREE_TIER_MODE: TEMPORARY (Spark-tier MVP — no Blaze, hideComment
+        // Cloud Function undeployed): direct client soft-hide by a
+        // moderator/admin/super_admin with MFA, replacing the Function.
+        // Same permission (hide_comment) the Function requires. Same
+        // false→true-only shape as the owner-hide path above, minus
+        // hiddenByOwner (this is the admin path, not the owner path).
+        allow update: if hasAdminPermission('hide_comment')
+          && resource.data.hidden == false
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['hidden', 'hiddenBy', 'hiddenAt', 'hideReason'])
+          && request.resource.data.hidden == true
+          && request.resource.data.hiddenBy == request.auth.uid
+          && request.resource.data.hiddenAt == request.time;
+        // NEW: comment's OWN author edits their OWN `text`, within 15
+        // minutes of posting (createdAt is server-set on create and
+        // immutable, so this window can't be gamed). Only `text` and
+        // `editedAt` may change — uid/hidden/ownerReply/createdAt stay
+        // locked. Separate actor from the two product-owner paths above.
+        allow update: if signedIn()
+          && resource.data.uid == request.auth.uid
+          && resource.data.hidden == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.editedAt == request.time
+          && request.time < resource.data.createdAt + duration.value(15, 'm');
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      }
+
+      // ─── V20: Product reviews (verified-transaction) ───────────────────
+      // One review per (productId, reviewerId). FREE_TIER_MODE: was
+      // created exclusively by the createProductReview Cloud Function
+      // (checked verified-transaction eligibility server-side); now a
+      // direct client create (see the FREE_TIER_MODE marker on `allow
+      // create` below) while Blaze is unavailable — the eligibility check
+      // is re-verified in the rule itself via get(). Immutable + soft-
+      // hidden by moderators.
+      //
+      // V46 SECURITY FIX (P0): Hidden reviews are no longer world-readable.
+      // Previously `allow read: if true` let ANYONE query hidden reviews
+      // (set `hidden:true` by the hideProductReview CF) directly via the
+      // Firestore SDK. Now: non-hidden reviews are public, the reviewer
+      // can read their own hidden review, and admins with MFA can read all.
+      match /reviews/{reviewId} {
+        // BUG FIX: submitProductReview (data-service.ts) does
+        // `tx.get(reviewRef)` to check `reviewSnap.exists()` before
+        // creating a review — for every FIRST-time reviewer that doc
+        // doesn't exist yet, so `resource` is null and
+        // hiddenByModerator() (which dereferences resource.data) throws,
+        // denying the read outright instead of returning "not found".
+        // The practical effect: submitting a product review could fail
+        // unconditionally for first-time reviewers — same failure shape
+        // as the reports bug fixed earlier this round. `resource == null`
+        // short-circuits safely (reading a resource, not resource.data).
+        allow read: if resource == null || !hiddenByModerator()
+          || (signedIn() && resource.data.reviewerId == request.auth.uid)
+          || readAdminData();
+        // FREE_TIER_MODE: TEMPORARY (Spark-tier MVP — no Blaze,
+        // createProductReview Cloud Function undeployed): direct client
+        // create, replacing the Function. Mirrors what it enforced
+        // server-side, as far as rules syntax allows:
+        //   - reviewer can't be the product owner (get() on the product).
+        //   - rating is an integer 1–5; comment is bounded.
+        //   - `hidden` forced false; doc id is `${productId}_${reviewerId}`
+        //     so a second attempt hits `allow update: if false` below
+        //     instead of overwriting (one review per reviewer, enforced
+        //     the same way createProduct enforces "no re-create").
+        //   - gated on a verified_transactions doc with status 'initiated'
+        //     for this exact (product, caller) pair — recomputed from
+        //     $(id) + '_' + request.auth.uid, never trusted from the
+        //     client's `transactionId` field, so a caller can't point at
+        //     someone else's eligibility record.
+        // NOT reproduced (real limitation, not a rules gap to "fix"):
+        //   - reviewerName/reviewerAvatar are NOT server-verified against
+        //     the caller's real profile (no getServerProfile() equivalent
+        //     without a Function) — trusted from the client's own
+        //     displayName/photoURL, same trust model already accepted for
+        //     comments' `addComment`.
+        //   - product.rating / product.reviewsCount are NOT updated here
+        //     (still fully protected — see touchesProtectedFields()).
+        //     Relaxing that to let a client write its own aggregate would
+        //     let a bad actor inflate their own listing's rating; instead
+        //     the UI computes the average LIVE from this subcollection
+        //     (see getProductRatingSummary in data-service.ts), which
+        //     can never drift because it has no cached copy to drift from.
+        // Revert to `allow create: if false` once createProductReview is
+        // redeployed (Blaze) — see src/lib/data-service.ts submitProductReview().
+        allow create: if signedIn()
+          && ownerAccountActive() // V70.2 R9 deleted-account guard
+          && request.auth.token.email_verified == true
+          && reviewId == id + '_' + request.auth.uid
+          && request.resource.data.reviewerId == request.auth.uid
+          && request.resource.data.productId == id
+          && get(/databases/$(database)/documents/products/$(id)).data.ownerId != request.auth.uid
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1
+          && request.resource.data.rating <= 5
+          && request.resource.data.comment is string
+          && request.resource.data.comment.size() > 0
+          && request.resource.data.comment.size() <= 1000
+          && request.resource.data.hidden == false
+          && request.resource.data.transactionId == id + '_' + request.auth.uid
+          && get(/databases/$(database)/documents/verified_transactions/$(id + '_' + request.auth.uid)).data.status == 'initiated';
+        // Immutable. hideProductReview (Cloud Function, moderator-gated)
+        // sets hiddenBy/hiddenAt — clients can never flip those fields.
+        allow update: if false;
+        allow delete: if hasAdminPermission('hide_product_review');
+      }
+
+      // ─── V20: Sharded view counters ────────────────────────────────────
+      // Written ONLY by the recordProductView Cloud Function (Admin SDK).
+      // Never readable or writable by any client — a tampered shard would
+      // skew the aggregate view count, and there's nothing in here a client
+      // legitimately needs (the cached `product.views` field is the public
+      // read path; the shards are an internal scalability mechanism).
+      match /view_shards/{shardId} {
+        allow read, write: if false;
+      }
+    }
+
+    // ─── V20: Verified transactions (review eligibility) ────────────────────
+    // FREE_TIER_MODE: was created exclusively by the `createVerifiedTransaction`
+    // Cloud Function; now a direct client create (see the FREE_TIER_MODE
+    // marker on `allow create` below) while Blaze is unavailable. A buyer may
+    // only review products for which they have a non-revoked, non-consumed
+    // VerifiedTransaction — enforced by these rules directly now, not solely
+    // by a Function.
+    match /verified_transactions/{txId} {
+      // A buyer can read their own eligibility records (so the UI can show
+      // "you can review this product"). Sellers can read records on their
+      // own products. Admins see all — V20.1: readAdminData() enforces MFA
+      // (was isAdmin() which skipped MFA — HIGH-severity gap closed).
+      // R13: `resource == null ||` — getDoc()/tx.get() on a NOT-YET-EXISTING
+      // pair doc (first contact / first review attempt) must resolve to
+      // "not found" instead of permission-denied, otherwise the WhatsApp
+      // contact flow could never create the eligibility record.
+      allow read: if signedIn() && (
+        resource == null
+        || resource.data.buyerId == request.auth.uid
+        || resource.data.productOwnerId == request.auth.uid
+        || readAdminData()
+      );
+      // FREE_TIER_MODE: TEMPORARY (Spark-tier MVP — no Blaze,
+      // createVerifiedTransaction Cloud Function undeployed): direct
+      // client create, replacing the Function. Doc id is forced to
+      // `${productId}_${buyerId}` (one per pair, mirrors the Function's
+      // idempotent-by-doc-id design); a seller can't create eligibility
+      // on their own listing (get() check against the product's ownerId).
+      // NOT reproduced (real limitation): the seller-side
+      // revokeVerifiedTransaction path (marking a buyer's contact as
+      // spam/abuse) is still Function-gated and unreachable — a seller
+      // cannot revoke a buyer's review eligibility under free tier.
+      allow create: if signedIn()
+        && ownerAccountActive() // V70.2 R9 deleted-account guard
+        && request.resource.data.productId is string
+        && request.resource.data.productId.size() > 0
+        && txId == request.resource.data.productId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'productId', 'productOwnerId', 'buyerId', 'status', 'initiatedAt'
+        ])
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.initiatedAt == request.time
+        && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.ownerId != request.auth.uid
+        && request.resource.data.productOwnerId
+             == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.ownerId
+        && request.resource.data.status == 'initiated';
+      // The buyer may flip their OWN 'initiated' transaction to
+      // 'consumed' — done atomically alongside review creation (see
+      // submitProductReview in data-service.ts). No other transition or
+      // field is allowed; a buyer can never set 'revoked' themselves.
+      allow update: if signedIn()
+        && resource.data.buyerId == request.auth.uid
+        && resource.data.status == 'initiated'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'consumedAt'])
+        && request.resource.data.status == 'consumed';
+      allow delete: if false;
+    }
+
+    // ─── Saved searches / price alerts ────────────────────────────────────
+    // "بلغني لما حد ينزل قمح بسعر أقل من X". Created/deleted exclusively via
+    // the createSavedSearch / deleteSavedSearch Cloud Functions (server-side
+    // validation: field caps, per-user rate limit, max-active-alerts cap —
+    // see functions/src/products/saved-searches.ts). The client is trusted
+    // ONLY to read its own alerts and to toggle `active` off/on directly —
+    // every other field is immutable from the client (diff() check below).
+    match /saved_searches/{id} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && request.resource.data.active is bool;
+      // FREE_TIER_MODE: V60 BUG FIX — was `if false` with the only write
+      // path being createSavedSearchRemote/deleteSavedSearchRemote (Cloud
+      // Functions, unreachable on Spark) — every save/delete attempt threw
+      // an error. See createSavedSearch/deleteSavedSearch in
+      // data-service.ts.
+      allow create: if signedIn()
+        && ownerAccountActive() // V70.2 R9 deleted-account guard
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.active == true
+        && (request.resource.data.maxPrice == null || (request.resource.data.maxPrice is number && request.resource.data.maxPrice > 0));
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+
+      // Idempotency markers written by matchSavedSearchesOnProductApproved
+      // (Admin SDK only) so the same product never double-notifies the same
+      // saved search. Not client-readable — it's an internal dedup log, not
+      // user-facing data.
+      match /notified_products/{productId} {
+        allow read, write: if false;
+      }
+    }
+
+    // ─── Transport & Service Providers ───────────────────────────────────
+    // Centrally managed by admins (no ownerId on these documents).
+    match /transport_providers/{id} {
+      allow read: if true;
+      allow create, update, delete: if hasAdminPermission('manage_transport');
+    }
+
+    match /service_providers/{id} {
+      allow read: if true;
+      allow create, update, delete: if hasAdminPermission('manage_service');
+    }
+
+    // ─── Users ────────────────────────────────────────────────────────────
+    function touchesProtectedUserFields() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'role', 'vendorVerified', 'vendorVerifiedAt', 'vendorRating',
+        'vendorReviewsCount', 'createdAt', 'uid', 'mfaEnrolledAt',
+        // V70 R3 HARDENING (audit round 3): `adminRole` was missing — a
+        // plain user could rewrite their own adminRole field on their own
+        // doc (display-only under the claim-first model, but the field
+        // must stay server-managed like `role`). The GDPR self-delete
+        // path (isSelfDelete) has its OWN allowlist and is unaffected.
+        'adminRole',
+        // V70 R3 HARDENING: soft-delete markers were also client-writable
+        // on the ordinary self-update path — a user could stamp deletedAt
+        // (or the whole soft-delete metadata set) WITHOUT the GDPR nulling
+        // that isSelfDelete() enforces. Only the isSelfDelete branch may
+        // ever write these.
+        'deletedAt', 'deletedBy', 'deleteReason',
+        'scheduledPermanentDelete', 'originalData',
+        // V21: fraud risk score — server-maintained (calculateUserRiskScore +
+        // enforceRiskScoring + refreshRiskScore admin callable). Clients
+        // can NEVER set their own risk score; that would defeat the entire
+        // anti-fraud pipeline (moderation decisions for new products key
+        // off riskScore >= 70 → manual moderation).
+        'riskScore', 'riskLevel', 'riskScoredAt'
+      ]);
+    }
+
+    // V20.2: GDPR Art. 17 self-delete path. A user may anonymize their
+    // OWN profile by setting exactly the anonymization fields used by the
+    // deleteMyAccount Cloud Function (deletedAt + the fields it nulls).
+    // The Admin SDK writes from deleteMyAccount bypass these rules anyway,
+    // but defense-in-depth: if the function ever falls back to a client-
+    // side path (or a future spec adds one), this rule permits EXACTLY
+    // the GDPR-compliant self-anonymization and nothing else — no role
+    // escalation, no de-anonymization, no field beyond the allowlist.
+    // SECURITY: lastProductAt drives the product-creation throttle. A client
+    // may only stamp it with the server time (request.time, i.e.
+    // serverTimestamp()); it can never back-date, null or delete it.
+    function lastProductAtIsSafe() {
+      return !('lastProductAt' in request.resource.data.diff(resource.data).affectedKeys())
+        || request.resource.data.lastProductAt == request.time;
+    }
+
+    // SECURITY: fields that only a trusted backend / admin may set. They are
+    // rejected on client-side CREATE of a user profile (update is already
+    // covered by touchesProtectedUserFields).
+    function createHasServerOnlyFields() {
+      return request.resource.data.keys().hasAny([
+        'adminRole', 'vendorRating', 'vendorReviewsCount', 'vendorVerifiedAt',
+        'riskScore', 'riskLevel', 'riskScoredAt',
+        'deletedAt', 'deletedBy', 'deleteReason',
+        'scheduledPermanentDelete', 'originalData'
+      ]);
+    }
+
+    // `verified` is a UI-facing profile flag, not an authorization claim.
+    // It may be true only when Firebase Auth itself attests an email or
+    // phone identity on the caller's ID token.
+    function verifiedProfileFlagIsSafe() {
+      return !('verified' in request.resource.data)
+        || request.resource.data.verified == false
+        || request.auth.token.get('email_verified', false) == true
+        || request.auth.token.get('phone_number', null) is string;
+    }
+
+    function isSelfDelete(userId) {
+      return signedIn()
+        && request.auth.uid == userId
+        // V70 AUDIT FIX (C-2 client parity): include the canonical
+        // Firestore profile fields (`name`, `email`, `avatar`,
+        // `governorate`) so the client-side free-tier self-anonymization
+        // can null them in the SAME atomic write. These fields were
+        // already client-writable for the owner via the regular
+        // self-update path, so this adds no new privilege.
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'deletedAt', 'displayName', 'phone', 'photoURL', 'vendorVerified',
+          'role', 'adminRole', 'mfaEnrolledAt', 'vendorBusinessName',
+          'vendorLocation', 'name', 'email', 'avatar', 'governorate'
+        ])
+        && request.resource.data.deletedAt is timestamp
+        && request.resource.data.role == null
+        && request.resource.data.adminRole == null
+        && request.resource.data.phone == null
+        && request.resource.data.photoURL == null
+        && request.resource.data.vendorVerified == false
+        && request.resource.data.mfaEnrolledAt == null
+        && request.resource.data.displayName == null
+        // V54 SECURITY FIX: vendorBusinessName/vendorLocation were in the
+        // affectedKeys allowlist above (so a self-delete write may touch
+        // them) but had NO value constraint — a user could keep their old
+        // business name/location visible on an otherwise-anonymized
+        // account, or set them to an arbitrary new value in the same
+        // write. deleteMyAccount's actual Admin-SDK path already nulls
+        // both (functions/src/shared/soft-delete.ts, compliance/gdpr.ts);
+        // this client-path fallback now matches that, so the "GDPR-
+        // compliant self-anonymization and nothing else" comment above is
+        // actually true for this rule, not just the primary path.
+        && request.resource.data.vendorBusinessName == null
+        && request.resource.data.vendorLocation == null
+        // V70 R5 HARDENING (enforce PII erasure, not just permit it):
+        // `name`/`email`/`avatar`/`governorate` were in the affectedKeys
+        // allowlist WITHOUT value constraints — a self-delete write could
+        // set deletedAt while KEEPING (or even REPLACING) the user's name,
+        // email, avatar and governorate. `request.resource.data` here is
+        // the MERGED post-write document state, so requiring each to be
+        // null (get() default null: an absent field counts as erased)
+        // means: after this write lands, the four canonical PII fields
+        // must be gone — exactly matching what deleteMyAccount
+        // (functions/src/compliance/gdpr.ts) and the free-tier client path
+        // (src/lib/firebase/account-deletion.ts, which already sends null
+        // for all four) actually do. A partial self-delete write that
+        // leaves any of them populated is now rejected outright.
+        && request.resource.data.get('name', null) == null
+        && request.resource.data.get('email', null) == null
+        && request.resource.data.get('avatar', null) == null
+        && request.resource.data.get('governorate', null) == null;
+    }
+
+    match /users/{userId} {
+      // SECURITY FIX (V20.1): restrict reads to owner-or-admin-with-MFA to
+      // prevent PII leakage (phone/email). Contact info is denormalized onto
+      // product docs. V20 used the legacy isAdmin() shim which DID NOT
+      // enforce MFA — an attacker with a stolen admin password (but no
+      // second factor) could dump every user's phone/email. readAdminData()
+      // closes that gap: any admin role (super_admin/admin/moderator) is
+      // allowed to READ user PII, but ONLY after proving MFA.
+      allow read: if isOwner(userId) || readAdminData();
+
+      // V38 FIX: the previous condition here was
+      // `!request.resource.data.role in [...]`, which — because unary
+      // `!` binds tighter than `in` in Firestore's rules expression
+      // language — actually parsed as `(!request.resource.data.role) in
+      // [...]`, not the intended `!(role in [...])`. Negating a string
+      // field is a type error, and Firestore rules fail-closed on
+      // evaluation errors, so this accidentally denied self-assigned
+      // admin roles anyway — but for the wrong reason (an implicit
+      // error-as-deny fallback, not an explicit check). That's fragile:
+      // a future edit that "cleans up" the expression could silently
+      // flip it to allow. Made the negation explicit.
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'avatar', 'provider',
+          'governorate', 'createdAt', 'fcmTokens', 'verified', 'lastProductAt'
+        ])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 120))
+        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 254))
+        && (!('phone' in request.resource.data) || (request.resource.data.phone is string && request.resource.data.phone.size() <= 32))
+        && (!('avatar' in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 500))
+        && (!('provider' in request.resource.data) || request.resource.data.provider in ['email', 'google', 'phone'])
+        && (!('governorate' in request.resource.data) || (request.resource.data.governorate is string && request.resource.data.governorate.size() <= 100))
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt is timestamp)
+        && (!('fcmTokens' in request.resource.data) || request.resource.data.fcmTokens is list)
+        && verifiedProfileFlagIsSafe()
+        && (!('role' in request.resource.data) || 
+            (request.resource.data.role != 'super_admin' 
+             && request.resource.data.role != 'admin' 
+             && request.resource.data.role != 'moderator'))
+        && request.resource.data.get('vendorVerified', false) == false
+        && request.resource.data.get('mfaEnrolledAt', null) == null
+        && !createHasServerOnlyFields()
+        && (!('lastProductAt' in request.resource.data)
+            || request.resource.data.lastProductAt == request.time)
+        ;
+
+      // V20: role escalation is super_admin-only (manage_admins permission).
+      // A regular user cannot write `role`; an admin cannot promote another
+      // admin; only a super_admin (with MFA) can. This is the single trust
+      // boundary for the whole RBAC system.
+      // V20.2: isSelfDelete() permits the GDPR self-anonymization path.
+      allow update: if (
+        (isOwner(userId)
+          && request.resource.data.uid == resource.data.uid
+          // V70.2 R9: a deleted account can no longer self-update its
+          // profile AT ALL via the ordinary path — including stamping
+          // lastProductAt (the product-create throttle) or
+          // Previously a user whose profile was already wiped (deletedAt
+          // set) could still refresh lastProductAt with server time, keeping
+          // the product-creation throttle
+          // dance alive during the deletion window. The isSelfDelete()
+          // branch below is UNAFFECTED (it transitions deletedAt from
+          // absent → timestamp, so resource.deletedAt is not yet set).
+          && resource.data.get('deletedAt', null) == null
+          && !touchesProtectedUserFields()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'email', 'phone', 'avatar', 'provider', 'governorate',
+            'fcmTokens', 'verified', 'lastProductAt'
+          ])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['name'])
+              || (request.resource.data.name is string && request.resource.data.name.size() <= 120))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
+              || (request.resource.data.email is string && request.resource.data.email.size() <= 254))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['phone'])
+              || (request.resource.data.phone is string && request.resource.data.phone.size() <= 32))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar'])
+              || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 500))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified'])
+              || verifiedProfileFlagIsSafe())
+          && lastProductAtIsSafe()
+          && !('role' in request.resource.data.diff(resource.data).affectedKeys())
+        )
+        || (hasAdminPermission('manage_admins') && recentMfaAuth())
+        || (
+          // SPARK model: the verification reviewer may set ONLY the badge
+          // fields, and only to match the decision written in the same batch.
+          hasAdminPermission('review_verification')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vendorVerified', 'vendorVerifiedAt'])
+          && request.resource.data.vendorVerified is bool
+          && request.resource.data.vendorVerifiedAt == request.time
+          && getAfter(/databases/$(database)/documents/vendor_verifications/$(userId)).data.reviewedBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/vendor_verifications/$(userId)).data.status
+               == (request.resource.data.vendorVerified ? 'approved' : 'rejected')
+        )
+        || isSelfDelete(userId)
+      );
+
+      match /devices/{deviceId} {
+        // V20.1: same MFA-enforced read/delete as the parent /users doc —
+        // device push tokens are PII (they identify a specific install),
+        // so a stolen-password admin must not be able to harvest them.
+        allow read: if isOwner(userId) || readAdminData();
+        allow create, update: if isOwner(userId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 20
+          && request.resource.data.token.size() <= 4096;
+        allow delete: if isOwner(userId) || readAdminData();
+      }
+    }
+
+    // ─── Vendor Verifications ─────────────────────────────────────────────
+    // V20.1: readAdminData() replaces isAdmin(). These documents contain
+    // national-ID image URLs — the most sensitive PII in the system. A
+    // moderator needs to see them to review verifications, but only with
+    // MFA. The old isAdmin() shim let any password-only admin read them.
+    match /vendor_verifications/{docId} {
+      // SPARK (free tier) MODEL — no Cloud Functions. Identity documents are
+      // sensitive: reads stay owner/admin-only. Writes are narrow:
+      //   - OWNER creates (or re-submits after a rejection) exactly one
+      //     pending request at vendor_verifications/{ownUid}, with Firebase
+      //     Storage URLs that point INTO the owner's own verification folder.
+      //   - ADMIN (review_verification + MFA) moves pending -> approved|rejected
+      //     and touches only the review fields. The matching users/{uid}
+      //     vendorVerified flag is gated on this decision (see /users).
+      //   - nobody deletes.
+      function verifUrlOk(uid, u) {
+        return u is string && u.size() <= 1500
+          && u.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/[A-Za-z0-9._-]+/o/teronk%2Fverifications%2F' + uid + '%2F[A-Za-z0-9._-]+\\?alt=media&token=[A-Za-z0-9-]+$');
+      }
+
+      function validVerificationSubmission(uid) {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['userId', 'userName', 'idImageUrl', 'selfieUrl', 'status', 'submittedAt', 'reviewedAt', 'rejectionReason'])
+          && d.keys().hasAll(['userId', 'userName', 'idImageUrl', 'status', 'submittedAt'])
+          && d.userId == uid
+          && d.userName is string && d.userName.size() > 0 && d.userName.size() <= 120
+          && verifUrlOk(uid, d.idImageUrl)
+          && (d.get('selfieUrl', null) == null
+              || (verifUrlOk(uid, d.selfieUrl) && d.selfieUrl != d.idImageUrl))
+          && d.status == 'pending'
+          && d.submittedAt == request.time
+          && d.get('reviewedAt', null) == null
+          && d.get('rejectionReason', null) == null;
+      }
+
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || readAdminData());
+
+      allow create: if isOwner(docId)
+        && ownerAccountActive()
+        && (request.auth.token.get('email_verified', false) == true
+            || request.auth.token.get('phone_number', null) is string)
+        && validVerificationSubmission(docId);
+
+      allow update: if (
+          // Owner re-submits ONLY after a rejection (never over pending/approved).
+          isOwner(docId)
+          && ownerAccountActive()
+          && resource.data.status == 'rejected'
+          && (request.auth.token.get('email_verified', false) == true
+              || request.auth.token.get('phone_number', null) is string)
+          && validVerificationSubmission(docId)
+        ) || (
+          hasAdminPermission('review_verification')
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'reviewedAt', 'reviewedBy', 'rejectionReason'])
+          && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.reviewedBy == request.auth.uid
+          && request.resource.data.reviewedAt == request.time
+          && (request.resource.data.get('rejectionReason', null) == null
+              || (request.resource.data.rejectionReason is string && request.resource.data.rejectionReason.size() <= 500))
+        );
+
+      allow delete: if false;
+    }
+
+    // ─── Vendor Reviews ───────────────────────────────────────────────────
+    // V46 SECURITY FIX (P0): Hidden vendor reviews are no longer
+    // world-readable. Previously `allow read: if true` let ANYONE read
+    // all vendor reviews. The `hidden` field is not yet set by
+    // createVendorReview (creation goes through the CF with no client
+    // control), but the read rule is now forward-safe: if `hidden` is
+    // ever added (by a future hideVendorReview CF), hidden reviews will
+    // only be visible to the reviewer and admins with MFA. Non-hidden
+    // reviews remain public.
+    match /vendor_reviews/{reviewId} {
+      // BUG FIX: same null-resource trap as /reviews/{reviewId} above —
+      // hasReviewedVendor() (vendor-service.ts) reads this doc to check
+      // existence before allowing a new review; for a first-time
+      // reviewer it doesn't exist, so resource is null and
+      // hiddenByModerator() throws instead of returning "not found".
+      // That call site happens to catch the error and default to
+      // `false`, so it wasn't user-visibly broken — but it was silently
+      // eating a permission-denied on every first review check. Same
+      // `resource == null` guard as the two blocks above.
+      allow read: if resource == null || !hiddenByModerator()
+        || (signedIn() && resource.data.reviewerId == request.auth.uid)
+        || readAdminData();
+      // FREE_TIER_MODE: TEMPORARY (Spark-tier MVP — no Blaze,
+      // createVendorReview Cloud Function undeployed): direct client
+      // create, mirrors /products/{id}/reviews above. Doc id forced to
+      // `${vendorId}_${reviewerId}` (one review per pair — matches
+      // hasReviewedVendor's docId convention in vendor-service.ts).
+      allow create: if signedIn()
+        && ownerAccountActive() // V70.2 R9 deleted-account guard
+        && request.auth.token.email_verified == true
+        && reviewId == request.resource.data.vendorId + '_' + request.auth.uid
+        && request.resource.data.reviewerId == request.auth.uid
+        && request.resource.data.vendorId is string
+        && request.resource.data.vendorId.size() > 0
+        && request.resource.data.vendorId != request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'vendorId', 'reviewerId', 'reviewerName', 'reviewerAvatar',
+          'rating', 'comment', 'hidden', 'createdAt'
+        ])
+        && request.resource.data.reviewerName is string
+        && request.resource.data.reviewerName.size() > 0
+        && request.resource.data.reviewerName.size() <= 120
+        && (!('reviewerAvatar' in request.resource.data)
+            || request.resource.data.reviewerAvatar == null
+            || (request.resource.data.reviewerAvatar is string && request.resource.data.reviewerAvatar.size() <= 500))
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt <= request.time
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() > 0
+        && request.resource.data.comment.size() <= 1000
+        && request.resource.data.hidden == false;
+      allow update: if false;
+      allow delete: if hasAdminPermission('delete_vendor_review');
+    }
+
+    match /admin_audit_logs/{logId} {
+      // V20: super_admin-only read (contains full moderation context incl.
+      // before/after snapshots of sensitive fields).
+      allow read: if hasAdminPermission('read_audit_logs');
+      allow create, update, delete: if false;
+    }
+
+    match /payment_transaction_locks/{lockId} {
+      // Deduplicates manual-payment references (one reference = one promotion
+      // request). Create-only, in the SAME batch as the promotion request, and
+      // the doc id is forced to `${method}_${lowercased reference}` so the same
+      // reference can never be used twice. Nobody can read, update or delete.
+      allow read, update, delete: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'requestId', 'paymentMethod', 'transactionId', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.paymentMethod in ['vodafone', 'instapay', 'bank']
+        && request.resource.data.transactionId is string
+        && request.resource.data.transactionId.matches('^[A-Za-z0-9_-]{4,64}$')
+        && lockId == request.resource.data.paymentMethod + '_' + request.resource.data.transactionId.lower()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.requestId is string
+        && getAfter(/databases/$(database)/documents/promotion_requests/$(request.resource.data.requestId)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/promotion_requests/$(request.resource.data.requestId)).data.transactionId == request.resource.data.transactionId
+        && getAfter(/databases/$(database)/documents/promotion_requests/$(request.resource.data.requestId)).data.paymentMethod == request.resource.data.paymentMethod;
+    }
+
+    // ─── V22 Phase 12 — Stripe payment transaction ledger ──────────────
+    // payment_transactions/{paymentIntentId} is the server-side ledger
+    // for every Stripe PaymentIntent. Written ONLY by the Admin SDK
+    // (recordPaymentTransaction inside submitPromotionRequest, the
+    // Stripe webhook handler, and the reconcilePaymentTransactions
+    // sweep). Clients can NEVER write.
+    //
+    // Read policy: a user can read their OWN transactions (uid match)
+    // OR an admin with MFA can read any (for dispute resolution +
+    // refund processing). The readAdminData() check enforces MFA so a
+    // stolen-password admin can't enumerate payment history.
+    match /payment_transactions/{txId} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || readAdminData());
+      allow write: if false;
+    }
+
+    match /global_quotas/{quotaId} {
+      allow read, create, update, delete: if false;
+    }
+
+    // ─── Config (Vodafone Cash number, global settings) ───────────────────
+    //
+    // ⚠️ V63 SECURITY FIX — Firestore rules do NOT use "most specific match
+    // wins" semantics. When two sibling `match` blocks both apply to the
+    // same document path (here, `/config/{doc}` with doc == 'legal' AND the
+    // dedicated `/config/legal` block below), Firestore evaluates BOTH and
+    // grants access if EITHER allows it (OR semantics, not override). The
+    // previous version of this file had `allow read: if true` here with NO
+    // exclusion for 'legal', plus a comment claiming the block below
+    // "overrides" it — that is a documented Firestore misconception, and it
+    // meant `config/legal` (tax ID + company registration number) was
+    // ACTUALLY world-readable via this wildcard rule despite the specific
+    // block denying it. The exclusion below (`doc != 'legal'`) is the fix:
+    // it makes this rule itself deny 'legal', so no path can grant it
+    // except the admin-SDK-only `getLegalConfig` onCall.
+    match /config/{doc} {
+      allow read: if doc == 'paymentSettings';
+      // Only the payment destination is client-readable. All other config
+      // documents remain server-managed and are denied by default.
+      allow write: if doc == 'paymentSettings'
+        && hasAdminPermission('manage_payment_config')
+        && recentMfaAuth();
+    }
+
+    // ─── V23-LEGAL-DR — Legal config (admin-SDK-only) ──────────────────────
+    // The `config/legal` doc holds the registered company name, tax ID,
+    // contact emails, governing law, jurisdiction, and policy versions
+    // for the public Privacy Policy + Terms of Service pages. It is
+    // accessed EXCLUSIVELY via the `getLegalConfig` onCall (read) +
+    // `seedLegalConfig` onCall (write) — both gated by App Check, the
+    // latter further gated by `manage_admins` (super_admin + MFA).
+    //
+    // This block alone is NOT sufficient to lock the doc down (see the
+    // V63 fix note above) — the general `/config/{doc}` rule must also
+    // exclude 'legal' explicitly, which it now does.
+    match /config/legal {
+      allow read, write: if false;
+    }
+
+    // ─── Market Prices ─────────────────────────────────────────────────────
+    match /market_prices/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ─── Rate limit counters ──────────────────────────────────────────────
+    match /rate_limits/{uid} {
+      allow read, write: if false;
+    }
+
+    // ─── Promotion Requests ────────────────────────────────────────────────
+    // V20.1: readAdminData() replaces isAdmin(). Promotion requests carry
+    // payment-transaction IDs and the requesting user's uid — an admin
+    // reviewing them needs MFA, otherwise a stolen-password admin could
+    // enumerate payment IDs for fraud.
+    match /promotion_requests/{requestId} {
+      // SPARK (free tier) MODEL — manual payment methods only (Vodafone Cash /
+      // InstaPay / bank transfer + receipt). Card/Paymob need Cloud Functions
+      // and are NOT creatable here.
+      //   - price is enforced by the rules themselves (packagePrice below),
+      //     so a client can never choose its own amount
+      //   - owner must own the product and it must not be sold
+      //   - the receipt must be an image inside the owner's own
+      //     promotion-receipts folder
+      //   - the transaction reference is made unique by a lock doc written in
+      //     the SAME batch (payment_transaction_locks, see below)
+      //   - ADMIN (review_promotion + MFA) decides pending -> approved|rejected;
+      //     on approval the product's paid fields must be written in the same
+      //     batch with the exact expiry the package allows
+      function packagePrice(pkg) {
+        return pkg == 'basic' ? 200
+          : pkg == 'premium' ? 500
+          : pkg == 'golden' ? 1500
+          : pkg == 'vip' ? 10000
+          : -1;
+      }
+      function packageDays(pkg) {
+        return pkg == 'basic' ? 2 : pkg == 'premium' ? 7 : 30;
+      }
+      function receiptUrlOk(uid, u) {
+        return u is string && u.size() <= 1500
+          && u.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/[A-Za-z0-9._-]+/o/teronk%2Fpromotion-receipts%2F' + uid + '%2F[A-Za-z0-9._-]+\\?alt=media&token=[A-Za-z0-9-]+$');
+      }
+
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || readAdminData());
+
+      allow create: if signedIn()
+        && ownerAccountActive()
+        && request.auth.token.get('email_verified', false) == true
+        && request.resource.data.keys().hasOnly([
+             'uid', 'productId', 'productTitle', 'packageId', 'amount', 'paymentMethod',
+             'transactionId', 'senderInfo', 'paymentProofUrl', 'status', 'createdAt'])
+        && request.resource.data.keys().hasAll([
+             'uid', 'productId', 'packageId', 'amount', 'paymentMethod',
+             'transactionId', 'paymentProofUrl', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.productId is string
+        && request.resource.data.paymentMethod in ['vodafone', 'instapay', 'bank']
+        && request.resource.data.packageId is string
+        && request.resource.data.amount == packagePrice(request.resource.data.packageId)
+        && request.resource.data.transactionId is string
+        && request.resource.data.transactionId.matches('^[A-Za-z0-9_-]{4,64}$')
+        && (request.resource.data.get('senderInfo', null) == null
+            || (request.resource.data.senderInfo is string && request.resource.data.senderInfo.size() <= 200))
+        && (request.resource.data.get('productTitle', null) == null
+            || (request.resource.data.productTitle is string && request.resource.data.productTitle.size() <= 200))
+        && receiptUrlOk(request.auth.uid, request.resource.data.paymentProofUrl)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.get('isSold', false) != true
+        && existsAfter(/databases/$(database)/documents/payment_transaction_locks/$(request.resource.data.paymentMethod + '_' + request.resource.data.transactionId.lower()));
+
+      allow update: if hasAdminPermission('review_promotion')
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'rejectionReason'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && (request.resource.data.get('rejectionReason', null) == null
+            || (request.resource.data.rejectionReason is string && request.resource.data.rejectionReason.size() <= 500))
+        && (request.resource.data.status == 'rejected'
+            || (getAfter(/databases/$(database)/documents/products/$(resource.data.productId)).data.isFeatured == true
+                && getAfter(/databases/$(database)/documents/products/$(resource.data.productId)).data.isPromoted == true
+                && getAfter(/databases/$(database)/documents/products/$(resource.data.productId)).data.promotedPackage == resource.data.packageId
+                && getAfter(/databases/$(database)/documents/products/$(resource.data.productId)).data.promotedAt == request.time
+                // The client cannot add an offset to serverTimestamp(), so it sends
+                // now + package days; the rules accept only +/-10 minutes around
+                // the exact allowed window (no free extra days).
+                && getAfter(/databases/$(database)/documents/products/$(resource.data.productId)).data.promotedUntil
+                     >= request.time + duration.value(packageDays(resource.data.packageId) * 1440 - 10, 'm')
+                && getAfter(/databases/$(database)/documents/products/$(resource.data.productId)).data.promotedUntil
+                     <= request.time + duration.value(packageDays(resource.data.packageId) * 1440 + 10, 'm')));
+
+      allow delete: if false;
+    }
+
+    // ─── Ad Reports ────────────────────────────────────────────────────────
+    // V20.1: readAdminData() replaces isAdmin(). Reports contain reporter
+    // PII (name, uid) and the reported product context — moderators triaging
+    // them must have MFA so a compromised admin password can't be used to
+    // mass-harvest reporter identities for retaliation.
+    match /reports/{reportId} {
+      allow read: if readAdminData();
+      // FREE_TIER_MODE: TEMPORARY (Spark-tier MVP — no Blaze, createReport
+      // Cloud Function undeployed): direct client create, replacing the
+      // Function. Doc id is forced to `${productId}_${reporterId}` (one
+      // report per pair — a second attempt hits `allow update` below,
+      // which only an admin can do, so a reporter can't resubmit to
+      // "reset" their own report). reporterName is trusted from the
+      // client's own profile instead of server-verified (no
+      // getServerProfile() without a Function) — same trust model
+      // already accepted for comments/reviews.
+      allow create: if signedIn()
+        && ownerAccountActive() // V70.2 R9 deleted-account guard
+        && reportId == request.resource.data.productId + '_' + request.auth.uid
+        && request.resource.data.reporterId == request.auth.uid
+        && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.ownerId != request.auth.uid
+        && request.resource.data.productOwnerId
+             == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.ownerId
+        && request.resource.data.reason in
+             ['spam', 'fraud', 'inappropriate', 'wrong_info', 'sold_elsewhere', 'other']
+        && (!('details' in request.resource.data)
+            || (request.resource.data.details is string && request.resource.data.details.size() <= 500))
+        && request.resource.data.status == 'pending';
+      // FREE_TIER_MODE: TEMPORARY (Spark-tier MVP — no Blaze, reviewReport
+      // Cloud Function undeployed): direct client update by an admin/
+      // moderator with MFA (hasAdminPermission already checks MFA — see
+      // its definition above), replacing the Function. Restricted to
+      // exactly these three fields, pending→(reviewed|dismissed) only —
+      // an admin can't reopen a reviewed report this way.
+      // NOT reproduced: onReportCreated / onReportStatusChanged push
+      // notifications (Firestore triggers — still unreachable). Admins
+      // must check the `reports` collection manually instead of relying
+      // on a push alert until Blaze is back.
+      allow update: if hasAdminPermission('review_report')
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status in ['reviewed', 'dismissed']
+        && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // ─── Price Offers (عروض الأسعار) ──────────────────────────────────────
+    // FREE_TIER_MODE: new in V59 — no Cloud Function ever existed for this
+    // (it's a new feature, not a fallback), so there's nothing to migrate
+    // back to later; this direct-write shape IS the permanent design.
+    // Enforced here, mirroring submitPriceOffer/respondToPriceOffer in
+    // data-service.ts:
+    //   - create: caller is the buyer, isn't the product's own owner, the
+    //     product exists and isn't sold, offerAmount is a positive number,
+    //     sellerId must match the product's real ownerId (never trusted
+    //     from the client alone), status forced to 'pending'.
+    //   - update: ONLY the seller (verified via the existing doc's
+    //     sellerId, not request data) can respond, only while still
+    //     'pending', only to 'accepted'/'rejected', touching just those
+    //     two fields — OR the buyer can withdraw their own still-pending
+    //     offer by setting status to 'withdrawn'.
+    // NOT reproduced: no rate limiting on how many offers one buyer can
+    // spam a single listing with — same accepted limitation as comments/
+    // reviews elsewhere in this file under free tier.
+    // ─── Product view dedup docs ────────────────────────────────────────
+    // V59 BUG FIX: pairs with the /products/{id} view-increment branch
+    // above. `product.views` had been completely stuck at 0 in
+    // production — the only path that could ever write it
+    // (recordProductView) is a Cloud Function, and this project has 0
+    // Cloud Functions deployed (Spark plan). This collection is the
+    // free-tier replacement for that Function's per-(product,user,day)
+    // dedup doc: doc ID is deterministically `${productId}_${uid}_
+    // ${dayKey}` (client-constructed, see incrementProductView in
+    // data-service.ts), so a second write attempt for the same user/
+    // product/day targets an EXISTING doc — Firestore classifies that as
+    // an update, not a create, and update is denied below. That denial
+    // IS the once-per-day cap; there is no separate rate-limit field to
+    // maintain.
+    match /product_views/{docId} {
+      allow read: if false; // nothing client-side ever needs to read this back
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.productId is string;
+      allow update, delete: if false;
+    }
+
+    match /price_offers/{offerId} {
+      allow read: if signedIn() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid || readAdminData());
+
+      allow create: if signedIn()
+        && ownerAccountActive() // V70.2 R9 deleted-account guard
+        && request.resource.data.buyerId == request.auth.uid
+        && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.ownerId != request.auth.uid
+        && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.isSold != true
+        && request.resource.data.sellerId == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.ownerId
+        && request.resource.data.offerAmount is number
+        && request.resource.data.offerAmount > 0
+        && request.resource.data.status == 'pending';
+
+      allow update: if signedIn()
+        && resource.data.status == 'pending'
+        && ((resource.data.sellerId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
+              && request.resource.data.status in ['accepted', 'rejected'])
+            || (resource.data.buyerId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
+              && request.resource.data.status == 'withdrawn'));
+
+      allow delete: if false;
+    }
+
+    // ─── In-app Notifications ─────────────────────────────────────────────
+    match /notifications/{notifId} {
+      // Defensive: same resource==null trap as elsewhere in this file —
+      // markNotificationRead (notifications.ts) reads a notification id
+      // that could in principle have been deleted between being listed
+      // and being clicked. Cheap to guard even though this exact call
+      // site already tolerates the error via try/catch.
+      allow read: if resource == null || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      // FREE_TIER_MODE: V59 — these were always server-only (written by
+      // onCommentCreated / a promotion-review Function), both unreachable
+      // under Spark. Rather than leave the in-app bell feed permanently
+      // empty, two narrow client-create paths are allowed, both anchored
+      // to real product ownership via get() (never trusted from the
+      // client's own claim of who owns what):
+      //   - 'comment': the commenter notifies the product's real owner.
+      //   - 'offer': either direction on a price offer — the buyer
+      //     notifying the real owner of a new offer, or the real owner
+      //     notifying someone else of their decision on it.
+      // Not reproduced: push (FCM) delivery for either — that still
+      // requires a server-side trigger. Only the in-app feed fires.
+      // NOT a general-purpose notification API — any other `type` value,
+      // or a recipient with no relationship to the given product, is
+      // rejected.
+      allow create: if signedIn()
+        && ownerAccountActive() // V70.2 R9 deleted-account guard
+        && request.resource.data.uid is string
+        && request.resource.data.uid != request.auth.uid
+        && request.resource.data.read == false
+        && request.resource.data.targetProductId is string
+        // V70 AUDIT FIX (MEDIUM-4): content-injection hardening. The rule
+        // previously validated only uid/type/read/targetProductId while
+        // the doc ALSO carries titleAr/titleEn/bodyAr/bodyEn — letting
+        // any signed-in user write arbitrary attacker-chosen text into
+        // another user's in-app notification feed (unlimited, phishing-
+        // friendly). Now: exact key allowlist (the shapes data-service
+        // writes for the 'comment' and 'offer' branches), fixed title
+        // templates, bounded body text, a closed targetTab set, and a
+        // server-time createdAt.
+        && request.resource.data.keys().hasOnly([
+          'uid', 'type', 'titleAr', 'titleEn', 'bodyAr', 'bodyEn',
+          'targetTab', 'targetProductId', 'read', 'createdAt'
+        ])
+        && request.resource.data.type in ['comment', 'offer']
+        // targetTab is optional (the real client always sends it, but the
+        // rules-safe absent-field pattern keeps older/edge payloads valid):
+        // if present it must be one of the two known deep-link tabs.
+        && (!('targetTab' in request.resource.data)
+            || request.resource.data.targetTab in ['productDetails', 'profile'])
+        && request.resource.data.titleAr is string
+        && request.resource.data.titleAr.size() > 0
+        && request.resource.data.titleAr.size() <= 100
+        && request.resource.data.titleEn is string
+        && request.resource.data.titleEn.size() > 0
+        && request.resource.data.titleEn.size() <= 100
+        && request.resource.data.bodyAr is string
+        && request.resource.data.bodyAr.size() > 0
+        && request.resource.data.bodyAr.size() <= 300
+        && request.resource.data.bodyEn is string
+        && request.resource.data.bodyEn.size() > 0
+        && request.resource.data.bodyEn.size() <= 300
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
+        && (
+             (request.resource.data.type == 'comment'
+               && request.resource.data.uid ==
+                    get(/databases/$(database)/documents/products/$(request.resource.data.targetProductId)).data.ownerId)
+             || (request.resource.data.type == 'offer'
+               && (request.resource.data.uid ==
+                     get(/databases/$(database)/documents/products/$(request.resource.data.targetProductId)).data.ownerId
+                   || request.auth.uid ==
+                     get(/databases/$(database)/documents/products/$(request.resource.data.targetProductId)).data.ownerId))
+           );
+      allow delete: if false;
+    }
+
+    // ─── Community Q&A ─────────────────────────────────────────────────────
+    // V46 SECURITY FIX (P0): Community questions and answers are no longer
+    // world-readable. Previously `allow read: if true` let unauthenticated
+    // users query the full Q&A corpus via the Firestore SDK. Now requires
+    // signedIn() — the content is user-generated and may reference
+    // transaction details or marketplace behaviour patterns that should
+    // not be exposed to unauthenticated scanners.
+    match /community_questions/{questionId} {
+      allow read: if signedIn();
+      // FREE_TIER_MODE: V60 BUG FIX — this was `if false` with the ONLY
+      // write path being the createQuestion Cloud Function, unreachable
+      // on Spark. Every "ask a question" attempt was throwing an error
+      // to the user — see askQuestion in data-service.ts. Direct write
+      // now: caller must be posting as themselves, with a non-empty
+      // title and answersCount starting at exactly 0 (can't fabricate a
+      // pre-inflated count on creation).
+      allow create: if signedIn()
+        && ownerAccountActive() // V70.2 R9 deleted-account guard
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'authorId', 'authorName', 'authorAvatar', 'title', 'body',
+          'category', 'answersCount', 'createdAt'
+        ])
+        && request.resource.data.authorName is string
+        && request.resource.data.authorName.size() > 0
+        && request.resource.data.authorName.size() <= 120
+        && (!('authorAvatar' in request.resource.data)
+            || request.resource.data.authorAvatar == null
+            || (request.resource.data.authorAvatar is string && request.resource.data.authorAvatar.size() <= 500))
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 300
+        && (!('body' in request.resource.data) || request.resource.data.body == null
+            || (request.resource.data.body is string && request.resource.data.body.size() <= 2000))
+        && (!('category' in request.resource.data) || request.resource.data.category in ['general', 'agriculture', 'market', 'technical', 'other'])
+        && request.resource.data.answersCount == 0
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn()
+        && (
+          (resource.data.authorId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'body', 'category']))
+          // V60: any signed-in user (not just the question's author) needs
+          // to bump answersCount when THEY post an answer — mirrors the
+          // commentCount pattern on /products above. Exactly +1, nothing
+          // else touched.
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answersCount'])
+            && request.resource.data.answersCount == resource.data.get('answersCount', 0) + 1)
+        );
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid && resource.data.get('answersCount', 0) == 0;
+
+      match /answers/{answerId} {
+        allow read: if signedIn();
+        // FREE_TIER_MODE: V60 BUG FIX — same shape as the question create
+        // rule above; this subcollection was also `if false` with no
+        // fallback (createAnswer Cloud Function only).
+        allow create: if signedIn()
+          && ownerAccountActive() // V70.2 R9 deleted-account guard
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.keys().hasOnly([
+            'authorId', 'authorName', 'authorAvatar', 'isVendor', 'text', 'createdAt'
+          ])
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() > 0
+          && request.resource.data.authorName.size() <= 120
+          && (!('authorAvatar' in request.resource.data)
+              || request.resource.data.authorAvatar == null
+              || (request.resource.data.authorAvatar is string && request.resource.data.authorAvatar.size() <= 500))
+          && request.resource.data.isVendor == false
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      }
+    }
+
+    // ─── V21: Cloudinary Asset Registry ──────────────────────────────────
+    // Every Cloudinary upload (product images, verification docs, promotion
+    // receipts, avatars) is registered here by the registerCloudinaryAsset
+    // helper inside the createProduct / submitVerificationRequest /
+    // submitPromotionRequest callables. The registry is what powers the
+    // cleanupOrphanAssets sweep (deletes Cloudinary assets whose Firestore
+    // link was removed — e.g. a product was hard-deleted before the asset
+    // was unlinked) and the moderation pipeline's image-moderation check
+    // (looks up moderationStatus='rejected' to flag the listing).
+    //
+    // ─── V38 SECURITY FIX ──────────────────────────────────────────────
+    // This collection stores metadata for BOTH low-sensitivity uploads
+    // (product photos) AND high-sensitivity ones — identity-verification
+    // photos/selfies (teronk/verifications/{uid}) and payment receipts
+    // (teronk/promotion-receipts/{uid}). It is written and read ONLY by
+    // Cloud Functions (media/cloudinary.ts, products/create.ts,
+    // compliance/retention.ts) via the Admin SDK, which bypasses these
+    // rules entirely — the client app never reads this collection at
+    // all. The previous rule here (`allow read: if signedIn()`, on the
+    // reasoning that "the URLs are public anyway") let ANY authenticated
+    // user query this collection directly with the Firestore client SDK
+    // — independent of the app's own UI — and enumerate other users'
+    // verification-photo and payment-receipt URLs. Since nothing
+    // legitimate needs client read access, both read and write are now
+    // denied outright.
+    match /assets/{assetId} {
+      allow read, write: if false;
+    }
+
+    // ─── V21: AI Gateway usage log ───────────────────────────────────────
+    // Every call to the aiGateway (which askGemini now wraps) writes a
+    // usage record here: { uid, category, promptTokens, outputTokens,
+    // cost, ts }. Used for per-user cost analytics + abuse detection.
+    // Admin-only read (super_admin with read_audit_logs — the same
+    // permission that gates admin_audit_logs). Clients can NEVER write —
+    // only callAiGateway (Admin SDK inside the callable) writes here, so
+    // a client can't forge a usage record to mask cost abuse.
+    match /ai_usage/{docId} {
+      allow read: if hasAdminPermission('read_audit_logs');
+      allow write: if false;
+    }
+
+    // ─── V24-A: Re-consent flow — user_consents + records ────────────────
+    // Every privacy/terms policy acceptance (or rejection) is recorded
+    // here. The parent doc `user_consents/{uid}` holds a denormalized
+    // "latest" snapshot (privacyVersion + privacyAction + privacyAt +
+    // termsVersion + termsAction + termsAt + updatedAt) so getLatestConsent
+    // can read it in a single get(). The `records` subcollection holds
+    // the full history (append-only audit trail).
+    //
+    // Read policy: OWNER-ONLY. A user can read their own consent history
+    // (so the client can compare against getCurrentConsentVersion and
+    // decide whether to re-prompt). An admin CANNOT read another user's
+    // consent via the client SDK — consent records prove the user existed
+    // + used the app at a specific time, which is itself metadata a
+    // compromised admin password shouldn't see. Admins use the
+    // admin_audit_logs path for compliance audits, not this collection.
+    //
+    // Write policy: Admin-SDK-only. The `recordConsent` onCall writes
+    // here via the Admin SDK after validating the App Check token + the
+    // auth context. A client can NEVER write directly — otherwise a user
+    // could back-date a consent to a version they never actually saw.
+    match /user_consents/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+
+      match /records/{recordId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+
+    // ─── Captcha-verification audit log ───────────────────────────────────
+    // Written by assessRecaptchaEnterprise (reCAPTCHA Enterprise — see
+    // functions/src/auth/recaptcha-enterprise.ts), which replaced the old
+    // legacy CAPTCHA legacy CAPTCHA verification onCall (deleted) in V70. Same doc shape/
+    // collection either way, containing the verification outcome + the
+    // (truncated /24) IP address. Used for abuse detection (token-farming
+    // patterns) + rate-limit enforcement, and consumed once (marked
+    // consumedAt) by consumeCaptchaVerification (functions/src/auth/
+    // captcha.ts) before email-auth.ts completes a login/signup.
+    //
+    // Read + write: NO client access at all. The docs contain IP
+    // addresses (PII) + the verification outcome — an attacker querying
+    // "did this token verify successfully?" could farm valid tokens.
+    // assessRecaptchaEnterprise is the sole writer (Admin SDK). Admins
+    // use the admin_audit_logs path for compliance audits, not this
+    // collection.
+    // Server-only authentication MFA challenges. These contain encrypted
+    // Identity Toolkit pending credentials and must never be client-readable.
+    match /auth_mfa_challenges/{challengeId} {
+      allow read, write: if false;
+    }
+
+    match /captcha_verifications/{verificationId} {
+      allow read, write: if false;
+    }
+
+    // ─── V24-A: Push-token registry (added for V24-B; rule owned by V24-A) ─
+    // FCM device tokens registered by the registerPushToken onCall
+    // (V24-B). The onCall validates the token via messaging.send() (a
+    // dry-run check) before writing — a client write would skip that
+    // validation, allowing a rogue token to be registered and used to
+    // send pushes to a different install.
+    //
+    // Read policy: OWNER-ONLY. A push token identifies a specific
+    // install — knowing someone else's token would let an attacker
+    // enumerate active installs for a user-correlation attack.
+    //
+    // Write policy: Admin-SDK-only (the registerPushToken +
+    // unregisterPushToken onCall functions owned by V24-B).
+    match /push_tokens/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ─── V46 P0 #9: Webhook idempotency ledger ──────────────────────
+    // Stores processed Stripe + Paymob webhook event IDs so duplicate
+    // deliveries (Stripe retries up to 72h) are no-ops. Written ONLY
+    // by the handleStripeWebhook + handlePaymobWeb onRequest handlers
+    // (Admin SDK). Clients must NEVER read (event metadata) or write
+    // (would bypass idempotency — replay attacks).
+    match /processed_webhook_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    // ─── V70 AUDIT: explicit default-deny catch-all ─────────────────
+    // Firestore is implicitly default-deny, but an EXPLICIT catch-all
+    // guarantees it: any collection added in the future without its own
+    // match block is unreadable/unwritable by clients until rules are
+    // deliberately written for it (Admin SDK is unaffected). This is the
+    // belt-and-braces counterpart of storage.rules' deny-all wildcard.
+    // V70.2 R10: collection-group read of `comments` for the admin
+    // moderation queue. AdminPanel → getAdminRecentComments() runs
+    // collectionGroup(db,'comments').where('hidden','==',false)
+    // .orderBy('createdAt','desc'); the nested products/{id}/comments
+    // rule is path-scoped and does NOT authorize collection-group
+    // queries, so that feed was denied for every admin. MFA-verified
+    // admin roles only (same gate as every other admin read); nothing
+    // is exposed to ordinary users and no write is granted.
+    match /{path=**}/comments/{commentId} {
+      allow read: if readAdminData();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

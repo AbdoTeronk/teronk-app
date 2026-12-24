@@ -1,0 +1,277 @@
+{
+  "displayName": "Teronk SLO/SLI Dashboard",
+  "_comment": "Teronk SLO/SLI Dashboard (V24-C2). Deploys via `gcloud monitoring dashboards create --config-from-file=dashboards/teronk-slo-dashboard.json` (or `update` if the dashboard already exists — first look up its ID via `gcloud monitoring dashboards list`). The 6 SLO widgets: (1) Availability — healthCheck success rate >= 99.9%. (2) Latency p95 — Cloud Functions p95 < 2s. (3) Error rate — < 1% of requests. (4) Firestore read quota — < 80% of daily quota. (5) Cloudinary bandwidth — < 80% of monthly quota. (6) Push notification delivery — FCM success rate > 95%. Alerting policies are NOT defined here — Cloud Monitoring dashboards are visualization-only. To turn each SLO into an alert, go to Cloud Console → Monitoring → Alerting → Create Policy → reference the same metric + threshold + a notification channel (email/PagerDuty/Slack). See docs/DISASTER_RECOVERY.md (Monitoring & Alerting section) for the incident-response playbook. Tile layout: 6 widgets in a 12-column mosaic, 2 columns of 3 rows. Each tile is width=6 height=4. xPos alternates 0/6, yPos increments by 4 per row.",
+  "mosaicLayout": {
+    "columns": 12,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "SLO 1 — Availability (healthCheck success rate >= 99.9%)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"cloudfunctions.googleapis.com/function/execution_count\" resource.type=\"cloud_function\" metric.label.function_name=\"healthCheck\" metric.label.status=\"ok\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_RATE"
+                    },
+                    "secondaryAggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_NONE"
+                    }
+                  }
+                },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              },
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"cloudfunctions.googleapis.com/function/execution_count\" resource.type=\"cloud_function\" metric.label.function_name=\"healthCheck\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_RATE"
+                    }
+                  }
+                },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "thresholds": [
+              {
+                "label": "SLO 99.9%",
+                "value": 0.999,
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "label": "Success ratio",
+              "scale": "LINEAR"
+            },
+            "chartOptions": {
+              "mode": "COLOR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 6,
+        "yPos": 0,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "SLO 2 — Latency p95 (Cloud Functions < 2s)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"cloudfunctions.googleapis.com/function/execution_times\" resource.type=\"cloud_function\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_PERCENTILE_95"
+                    }
+                  }
+                },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "thresholds": [
+              {
+                "label": "SLO 2000ms",
+                "value": 2000,
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "label": "Latency (ms)",
+              "scale": "LINEAR"
+            },
+            "chartOptions": {
+              "mode": "COLOR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 4,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "SLO 3 — Error rate (< 1% of requests)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"cloudfunctions.googleapis.com/function/execution_count\" resource.type=\"cloud_function\" metric.label.status!=\"ok\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_RATE"
+                    },
+                    "secondaryAggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_NONE"
+                    }
+                  }
+                },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "thresholds": [
+              {
+                "label": "SLO 1%",
+                "value": 0.01,
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "label": "Error ratio",
+              "scale": "LINEAR"
+            },
+            "chartOptions": {
+              "mode": "COLOR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 6,
+        "yPos": 4,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "SLO 4 — Firestore read quota (< 80% of daily quota)",
+          "stackedAreaChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"firestore.googleapis.com/document_read_count\" resource.type=\"firestore_instance\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_SUM"
+                    },
+                    "secondaryAggregation": {
+                      "alignmentPeriod": "86400s",
+                      "perSeriesAligner": "ALIGN_SUM"
+                    }
+                  }
+                },
+                "plotType": "STACKED_AREA",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "label": "Reads (daily cumulative)",
+              "scale": "LINEAR"
+            },
+            "chartOptions": {
+              "mode": "COLOR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 8,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "SLO 5 — Cloudinary bandwidth (< 80% of monthly quota)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"external.googleapis.com/cloudinary/bandwidth\" resource.type=\"cloudinary_account\"",
+                    "aggregation": {
+                      "alignmentPeriod": "3600s",
+                      "perSeriesAligner": "ALIGN_SUM"
+                    },
+                    "secondaryAggregation": {
+                      "alignmentPeriod": "2592000s",
+                      "perSeriesAligner": "ALIGN_SUM"
+                    }
+                  }
+                },
+                "plotType": "LINE",
+                "targetAxis": "Y1"
+              }
+            ],
+            "thresholds": [
+              {
+                "label": "SLO 80% of monthly quota",
+                "value": 0.8,
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "label": "Bandwidth (monthly cumulative, GB)",
+              "scale": "LINEAR"
+            },
+            "chartOptions": {
+              "mode": "COLOR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 6,
+        "yPos": 8,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "SLO 6 — Push notification delivery (FCM success rate > 95%)",
+          "pieChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"firebasecloudmessaging.googleapis.com/notification_send_success_count\" resource.type=\"cloud_function\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_SUM"
+                    }
+                  }
+                },
+                "sliceNameTemplate": "Delivered"
+              },
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"firebasecloudmessaging.googleapis.com/notification_send_failure_count\" resource.type=\"cloud_function\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_SUM"
+                    }
+                  }
+                },
+                "sliceNameTemplate": "Failed"
+              }
+            ],
+            "chartOptions": {
+              "mode": "COLOR",
+              "pieChartType": "DONUT"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "labels": {
+    "env": "production",
+    "owner": "teronk-platform",
+    "managed-by": "v24-c2-dashboards"
+  }
+}

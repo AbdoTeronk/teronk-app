@@ -1,0 +1,92 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Firebase Storage is the upload target (free Spark plan: no Cloud
+    // Functions or secrets needed). Security lives entirely in these rules:
+    //   - writes only by the signed-in OWNER of the folder (uid in the path)
+    //   - verified e-mail required
+    //   - raster images only (never SVG: scriptable), <= 5 MB
+    //   - videos (product folders only), <= 50 MB
+    //   - create-only for objects: no overwrite/replace of someone's file
+    //   - delete by the owner
+    //   - everything not matched below is denied
+    // Read access:
+    //   - products / avatars: public (they are shown on public pages)
+    //   - promotion receipts / verification documents: owner or admin only
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function verified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.get('role', '') in ['admin', 'super_admin']
+        && request.auth.token.get('mfaEnabled', false) == true
+        && request.auth.token.get('firebase', {}).get('sign_in_second_factor', '') != '';
+    }
+
+    function isImageUpload() {
+      return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function isVideoUpload() {
+      return request.resource.contentType in ['video/mp4', 'video/webm', 'video/quicktime']
+        && request.resource.size > 0
+        && request.resource.size <= 50 * 1024 * 1024;
+    }
+
+    // Sensitive documents: JPEG/PNG/WebP only.
+    function isDocumentImageUpload() {
+      return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    // Product photos and videos
+    match /teronk/products/{uid}/{fileName} {
+      allow read: if true;
+      allow create: if resource == null && isOwner(uid) && verified() && (isImageUpload() || isVideoUpload());
+      allow update: if false;
+      allow delete: if isOwner(uid);
+    }
+
+    // Avatars
+    match /teronk/avatars/{uid}/{fileName} {
+      allow read: if true;
+      allow create: if resource == null && isOwner(uid) && verified() && isImageUpload();
+      allow update: if false;
+      allow delete: if isOwner(uid);
+    }
+
+    // Promotion payment receipts (private)
+    match /teronk/promotion-receipts/{uid}/{fileName} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if resource == null && isOwner(uid) && verified() && isDocumentImageUpload();
+      allow update: if false;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // Vendor verification documents (private)
+    match /teronk/verifications/{uid}/{fileName} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if resource == null && isOwner(uid) && verified() && isDocumentImageUpload();
+      allow update: if false;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

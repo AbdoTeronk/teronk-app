@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "teronkabdo-org",
+    "staging": "teronk-staging"
+  }
+}

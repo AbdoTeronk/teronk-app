@@ -1,0 +1,89 @@
+name: TERONK CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: teronk-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, security, tests, emulator, production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install application dependencies
+        run: npm ci
+
+      - name: Install Functions dependencies
+        run: npm ci
+        working-directory: functions
+
+      - name: TypeScript application check
+        run: npm run typecheck
+
+      - name: Functions TypeScript check
+        run: npm run typecheck
+        working-directory: functions
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Security guards
+        run: npm run test:guards
+
+      - name: Console and secret audits
+        run: |
+          npm run audit:console
+          npm run secrets:scan
+
+      - name: Admin MFA and dependency security audits
+        run: |
+          npm run audit:admin-mfa
+          npm run audit:security
+
+      - name: Cloudinary migration regression tests
+        run: npm run test:migration-guards
+
+      - name: Unit tests with coverage
+        run: npx vitest run --coverage
+
+      - name: Firestore and Storage rules emulator tests
+        run: npm run test:rules
+
+      - name: Production build
+        run: npm run build
+
+      - name: Upload production build artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: teronk-dist-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

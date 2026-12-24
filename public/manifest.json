@@ -1,0 +1,109 @@
+{
+  "id": "/",
+  "name": "تيرونك — السوق الزراعي الذكي",
+  "short_name": "تيرونك",
+  "description": "السوق الزراعي الذكي لبيع وشراء المحاصيل والمعدات الزراعية والموارد والخدمات اللوجستية",
+  "start_url": "/?utm_source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "window-controls-overlay"
+  ],
+  "orientation": "any",
+  "background_color": "#fdfcf7",
+  "theme_color": "#0f5c2e",
+  "lang": "ar",
+  "dir": "rtl",
+  "categories": [
+    "shopping",
+    "business",
+    "lifestyle",
+    "agriculture"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/favicon-48.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/screenshot-narrow-540x720.png",
+      "sizes": "540x720",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Teronk — السوق الزراعي: محاصيل ومعدات وأراضٍ"
+    },
+    {
+      "src": "/screenshots/screenshot-wide-1280x720.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Teronk — واجهة السوق الكاملة"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "إضافة منتج",
+      "short_name": "إضافة",
+      "description": "أضف إعلان منتج جديد للبيع",
+      "url": "/?tab=add&utm_source=pwa_shortcut",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><rect width='96' height='96' rx='20' fill='%230f5c2e'/><path d='M48 28v40M28 48h40' stroke='white' stroke-width='6' stroke-linecap='round'/></svg>",
+          "sizes": "96x96",
+          "type": "image/svg+xml",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
+      "name": "بحث",
+      "short_name": "بحث",
+      "description": "ابحث عن المحاصيل والمعدات الزراعية",
+      "url": "/?tab=market&utm_source=pwa_shortcut",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><rect width='96' height='96' rx='20' fill='%230f5c2e'/><circle cx='42' cy='42' r='16' fill='none' stroke='white' stroke-width='6'/><path d='M54 54l16 16' stroke='white' stroke-width='6' stroke-linecap='round'/></svg>",
+          "sizes": "96x96",
+          "type": "image/svg+xml",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
+      "name": "ملفي الشخصي",
+      "short_name": "الملف",
+      "description": "عرض وتعديل ملفك الشخصي",
+      "url": "/?tab=profile&utm_source=pwa_shortcut",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><rect width='96' height='96' rx='20' fill='%230f5c2e'/><circle cx='48' cy='36' r='14' fill='none' stroke='white' stroke-width='6'/><path d='M24 76c0-12 10-22 24-22s24 10 24 22' fill='none' stroke='white' stroke-width='6' stroke-linecap='round'/></svg>",
+          "sizes": "96x96",
+          "type": "image/svg+xml",
+          "purpose": "any"
+        }
+      ]
+    }
+  ],
+  "prefer_related_applications": false,
+  "edge_side_panel": {
+    "preferred_width": 480
+  }
+}

@@ -1,0 +1,36 @@
+# Local environment files (never commit credentials or debug tokens)
+.env
+.env.*
+!.env.example
+!.env.staging.example
+!env.production.template
+
+# Dependencies and build output
+node_modules/
+functions/node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Local tooling / OS files
+.firebase/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local secrets and service-account material
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# Sensitive Cloudinary migration reports (contain private asset identifiers/URLs)
+cloudinary-sensitive-migration-*.json
+
+# Security & local build artifacts
+.env.local
+.env.*.local
+*.zip
+*adminsdk*.json

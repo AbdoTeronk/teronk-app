@@ -1,0 +1,749 @@
+
+@import "tailwindcss";
+
+@theme {
+  /* ============================================================
+     TERONK v5 — Premium Agricultural Palette
+     Cream + Forest Emerald & Saffron Gold (refined, accessible AAA)
+     ============================================================
+     • Forest green deepened to a more sophisticated emerald tone
+     • Saffron gold warmer and more saturated (premium feel)
+     • Higher-contrast text colors (passes WCAG AAA on key surfaces)
+     • Refined neutrals (warm cream → stone)
+     • Added semantic info/warning tokens
+     • Smoother gradient + shadow scale
+     • Dark mode rebalanced for OLED-friendly deep tones
+     ============================================================ */
+
+  /* ── Primary: Forest Emerald (أخضر زمردي زراعي) ── */
+  --color-primary: #0f5c2e;
+  --color-primary-dark: #0a4522;
+  --color-primary-deep: #062e16;
+  --color-primary-light: #4ea66c;
+  --color-primary-container: #c7ecd2;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #052613;
+
+  /* V-UIpolish: accent text for CTAs that sit on an inverted surface
+     (e.g. the "اشترك وادفع الآن" button, which uses --color-on-surface
+     as its background so it flips dark/light with the theme). Was
+     --color-gold-light (brown/saffron) which read as an off-brand,
+     muddy color against the near-black button — swapped for a green
+     that's actually in the app's own palette, so the CTA text reads
+     as an intentional part of the brand instead of a mismatch. */
+  --color-cta-accent: #8fd6a2;
+
+  /* ── Secondary: Saffron Gold (ذهبي زعفراني أصيل) ──
+     V58 accessibility fix: --color-secondary (#b8860b) fails WCAG AA
+     for text use — white text on it is 3.25:1, and it as text on the
+     cream background is 3.17:1 (AA requires 4.5:1 for normal text).
+     --color-secondary/--color-on-secondary are UNCHANGED (containers,
+     borders, and decorative icons keep the original brand tone, where
+     AA text contrast doesn't apply). Two new tokens cover the two
+     roles that DO need AA text contrast — verified against every
+     surface they're actually used on (cream bg, secondary-container,
+     surface-container-low), all ≥5.2:1:
+       - --color-secondary-text: gold used AS a text color
+       - --color-secondary-strong: a background for solid gold
+         buttons that need white text on top */
+  --color-secondary: #b8860b;
+  --color-secondary-text: #7d5807;
+  --color-secondary-strong: #7d5807;
+  --color-secondary-light: #d4a617;
+  --color-secondary-container: #fbe89a;
+  --color-on-secondary: #ffffff;
+  --color-on-secondary-container: #3a2700;
+
+  /* ── Tertiary: Terracotta Clay (طيني تراكوتا للخدمات) ──
+     V56: shifted hue away from Secondary's goldenrod (~43°) toward a
+     distinct burnt-terracotta (~20°) so the two "gold-family" tokens
+     read as clearly different roles instead of near-duplicates. */
+  --color-tertiary: #a8501e;
+  --color-tertiary-deep: #7a3d12;
+  --color-tertiary-container: #ffe0c7;
+  --color-on-tertiary: #ffffff;
+  --color-on-tertiary-container: #3d1f00;
+
+  /* ── Accent: Petrol Steel Blue (أزرق فولاذي مُهدَّأ للنقل) ──
+     V56: replaced the previous saturated "web-default" blue (#0d6efd)
+     with a deeper, more grounded steel-blue that sits comfortably next
+     to the warm cream/emerald/gold palette instead of reading as a
+     generic UI-kit color. */
+  --color-accent: #1f6fa0;
+  --color-accent-dark: #15547d;
+  --color-accent-light: #5b9dc4;
+  --color-on-accent: #ffffff;
+
+  /* ── VIP / Sponsored: Deep Wine Burgundy (نبيذي عميق) ──
+     V56: replaced the previous hot-magenta/pink (#b0185a / #ec4899),
+     which clashed against the warm forest-green + saffron-gold
+     agricultural palette. Burgundy pairs with emerald + gold as a
+     classic premium trio without introducing a jarring neon hue. */
+  --color-sponsored: #7a2138;
+  --color-sponsored-light: #a83a56;
+  --color-on-sponsored: #ffffff;
+  --color-sponsored-container: #f5e3e8;
+
+  /* V57: single canonical RGB triplet for the gold/secondary hue, used
+     wherever an inline rgba() glow/shadow needs the theme's gold —
+     e.g. `rgba(var(--color-gold-rgb), 0.35)`. Previously several
+     components each hardcoded their own slightly-different gold
+     literal (#e8c234, #f0c419) that matched neither this token nor
+     each other, so VIP glows/shadows visibly disagreed in hue across
+     the app. Matches --color-secondary-light / --color-gold-light
+     (#d4a617) exactly. */
+  --color-gold-rgb: 212, 166, 23;
+
+  /* ── Semantic Status ──
+     AUDIT FIX: --color-success (#15803d, hue ~142°) sat almost on top of
+     --color-primary (#0f5c2e, hue ~144°) — a 1.62:1 luminance contrast
+     between them, meaning a "saved successfully" badge and an ordinary
+     branded button read as nearly the same green. Shifted success toward
+     teal (hue ~167°) so it's still unambiguously green/positive but
+     visually distinct from the brand color at a glance. Likewise
+     --color-info (#0284c7, hue ~200°) sat almost on top of --color-accent
+     (#1f6fa0, hue ~203°, used for the Transport section) — shifted info
+     to indigo (hue ~243°) so a blue info toast doesn't read as "transport
+     branding". Both new values keep ≥4.5:1 contrast with white text (the
+     WCAG AA text minimum) and ≥4.2:1 against the cream background. */
+  --color-success: #107a63;
+  --color-success-light: #4ade80;
+  --color-success-container: #d1fae5;
+  --color-on-success: #ffffff;
+
+  --color-warning: #d97706;
+  --color-warning-light: #fbbf24;
+  --color-warning-container: #fef3c7;
+  --color-on-warning: #1f1300;
+
+  --color-info: #4f46e5;
+  --color-info-light: #38bdf8;
+  --color-info-container: #e0f2fe;
+  --color-on-info: #ffffff;
+
+  --color-error: #c1272d;
+  --color-error-light: #ef4444;
+  --color-error-container: #fee2e2;
+  --color-on-error: #ffffff;
+  /* ── Backgrounds: Warm Cream (كريمي دافئ محسّن) ── */
+  --color-background: #fdfcf7;
+  --color-surface: #fdfcf7;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f7f5ec;
+  --color-surface-container: #f1eedd;
+  --color-surface-container-high: #e8e4cb;
+  --color-surface-container-highest: #ddd8b3;
+
+  /* ── Text: Deep Charcoal (أسود فحمي عالي التباين) ──
+     AAA contrast on cream background (~16:1) */
+  --color-on-surface: #0a0a08;
+  --color-on-surface-variant: #3f3d33;
+  --color-outline: #57534a;
+  --color-outline-variant: #c5c0a0;
+
+  /* ── Fonts ── */
+  --font-display: "Cairo", sans-serif;
+  --font-sans: "Cairo", sans-serif;
+  --font-mono: "JetBrains Mono", "Cairo", monospace;
+
+  /* ── Micro type scale ──
+     V57: consolidates 213 scattered arbitrary text-[Npx] values (8px
+     through 15px, hand-picked per-component) into one consistent step
+     below Tailwind's built-in text-xs (12px). Badges, timestamps,
+     counters, and meta-labels use text-3xs; anything at 11–13px moves
+     to the existing text-xs; the single 15px outlier moves to text-sm. */
+  --text-3xs: 0.625rem;           /* 10px */
+  --text-3xs--line-height: 0.875rem; /* 14px */
+
+  /* ── Shape (refined radius scale) ── */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 2rem;
+  --radius-pill: 9999px;
+
+  /* ── Refined shadows with depth tiers ── */
+  --shadow-xs: 0 1px 2px 0 rgb(15 92 46 / 0.05);
+  --shadow-soft: 0 2px 4px 0 rgb(15 92 46 / 0.07), 0 1px 2px -1px rgb(15 92 46 / 0.05);
+  --shadow-lift: 0 4px 12px -2px rgb(15 92 46 / 0.10), 0 2px 4px -2px rgb(15 92 46 / 0.06);
+  --shadow-elevated: 0 10px 24px -4px rgb(15 92 46 / 0.12), 0 4px 8px -4px rgb(15 92 46 / 0.08);
+  --shadow-modal: 0 16px 40px -8px rgb(15 92 46 / 0.18), 0 8px 16px -8px rgb(15 92 46 / 0.12);
+  --shadow-glow: 0 0 0 4px rgb(15 92 46 / 0.18);
+  --shadow-glow-gold: 0 0 0 4px rgb(184 134 11 / 0.25);
+
+  /* ── Animations ── */
+  --animate-fade-up: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.4s ease-out both;
+  --animate-scale-in: scale-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-in-right: slide-in-right 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-in-left: slide-in-left 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-ticker: ticker 32s linear infinite;
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-bounce-subtle: bounce-subtle 1.6s ease-in-out infinite;
+
+  @keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes scale-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+  @keyframes slide-in-right { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes slide-in-left { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes ticker { to { transform: translateX(-50%); } }
+  @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+  @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+  @keyframes bounce-subtle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+  /* ── Premium gradients ── */
+  --color-vip-gradient: linear-gradient(135deg, #062e16 0%, #0f5c2e 45%, #0a4522 80%, #f2c14e 100%);
+  --color-gold-gradient: linear-gradient(135deg, #f7d774 0%, #d4a617 100%);
+  --color-emerald-gradient: linear-gradient(135deg, #0f5c2e 0%, #4ea66c 100%);
+  --color-cream-gradient: linear-gradient(180deg, #fdfcf7 0%, #f7f5ec 100%);
+  --color-gold-text: #2b2410;
+  --color-gold-light: #d4a617;
+
+  /* Status colors (legacy aliases for backward compat) — V57: aliased
+     to the canonical tokens above with var() instead of duplicated
+     literals, so they can never drift out of sync again.
+     `--color-sponsored-bg` previously still held the old hot-magenta
+     #b0185a even after V56 migrated `--color-sponsored` itself to
+     burgundy, so every "filled favorite heart" button (ProductCard,
+     LandsView, ServicesView) was rendering hot-pink against an
+     otherwise all-burgundy VIP palette. */
+  --color-sponsored-bg: var(--color-sponsored);
+  --color-success-bg: var(--color-success);
+  --color-success-on: var(--color-on-success);
+  --color-danger-bg: var(--color-error);
+  --color-on-danger: var(--color-on-error);
+}
+
+/* ============================================================
+   Dark Mode — OLED-friendly, deeper & more readable
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --color-background:                 #0a110a;
+    --color-surface:                    #0a110a;
+    --color-surface-container-lowest:   #050905;
+    --color-surface-container-low:      #131e15;
+    --color-surface-container:          #1a281e;
+    --color-surface-container-high:     #223528;
+    --color-surface-container-highest:  #2c4233;
+
+    --color-on-surface:         #f0f6ed;
+    --color-on-surface-variant: #c2d0bd;
+    --color-outline:            #7a9275;
+    --color-outline-variant:    #324a35;
+
+    --color-primary:              #5cb87a;
+    --color-primary-dark:         #7fcc97;
+    --color-primary-deep:         #3f8a54;
+    --color-primary-light:        #8fd6a2;
+    --color-primary-container:    #143322;
+    --color-on-primary:           #042114;
+    --color-on-primary-container: #c7ecd2;
+    --color-cta-accent:           #0a4522;
+
+    --color-secondary:              #d4a617;
+    --color-secondary-text:         #d4a617;
+    --color-secondary-strong:       #d4a617;
+    --color-secondary-light:        #dbb32e;
+    --color-secondary-container:    #3a2700;
+    --color-on-secondary:           #3a2700;
+    --color-on-secondary-container: #fbe89a;
+
+    --color-tertiary:              #e0935a;
+    --color-tertiary-deep:         #b5601a;
+    --color-tertiary-container:    #3d1f00;
+    --color-on-tertiary:           #3d1f00;
+    --color-on-tertiary-container: #ffe0c7;
+
+    --color-accent:      #7db8dd;
+    --color-accent-dark: #5b9dc4;
+    --color-accent-light: #a8d0e8;
+    --color-on-accent:   #04182a;
+
+    --color-sponsored:           #d76d88;
+    --color-sponsored-light:      #e1aab8;
+    --color-on-sponsored:        #280b12;
+    --color-sponsored-container: #32151d;
+
+    /* AUDIT FIX: same success/primary and info/accent hue-collision as the
+       light-mode block above (see that comment) — mirrored here for dark
+       mode. #2dd4bf keeps ≥10:1 contrast on the dark background and 8:1
+       against the existing --color-on-success text; #818cf8 keeps ≥6.4:1
+       on the dark background and 5.3:1 against --color-on-info. */
+    --color-success: #2dd4bf;
+    --color-success-light: #86efac;
+    --color-success-container: #052e16;
+    --color-on-success: #052e16;
+
+    --color-warning: #fbbf24;
+    --color-warning-light: #fcd34d;
+    --color-warning-container: #2a1a00;
+    --color-on-warning: #2a1a00;
+
+    --color-info: #818cf8;
+    --color-info-light: #7dd3fc;
+    --color-info-container: #0c2436;
+    --color-on-info: #0c2436;
+
+    --color-error:    #fca5a5;
+    --color-error-light: #fecaca;
+    --color-error-container: #450a0a;
+    --color-on-error: #450a0a;
+
+    --color-vip-gradient: linear-gradient(135deg, #062e16 0%, #0a4522 30%, #143322 60%, #f2c14e 100%);
+    --color-gold-gradient: linear-gradient(135deg, #f7d774 0%, #dbb32e 100%);
+    --color-emerald-gradient: linear-gradient(135deg, #143322 0%, #3f8a54 100%);
+    --color-cream-gradient: linear-gradient(180deg, #0a110a 0%, #131e15 100%);
+    --color-gold-text: #fbe89a;
+    --color-gold-light: #dbb32e;
+    --color-gold-rgb: 219, 179, 46;
+    --color-sponsored-bg: var(--color-sponsored);
+    --color-success-bg: var(--color-success);
+    --color-success-on: var(--color-on-success);
+    --color-danger-bg: var(--color-error);
+    --color-on-danger: var(--color-on-error);
+  }
+
+  /* Ambient gradient — subtler in dark for OLED */
+  :root:not(.light) #root > div {
+    background-image:
+      radial-gradient(ellipse 90% 55% at 88% -12%, rgb(92 184 122 / 0.05), transparent 60%),
+      radial-gradient(ellipse 70% 45% at -8% 105%, rgb(212 166 23 / 0.03), transparent 55%);
+  }
+
+  :root:not(.light) .glass {
+    background: rgb(10 17 10 / 0.7);
+  }
+}
+
+/* Manual dark mode toggle — same values, applied via class="dark" on <html> */
+html.dark {
+  --color-background:                 #0a110a;
+  --color-surface:                    #0a110a;
+  --color-surface-container-lowest:   #050905;
+  --color-surface-container-low:      #131e15;
+  --color-surface-container:          #1a281e;
+  --color-surface-container-high:     #223528;
+  --color-surface-container-highest:  #2c4233;
+
+  --color-on-surface:         #f0f6ed;
+  --color-on-surface-variant: #c2d0bd;
+  --color-outline:            #7a9275;
+  --color-outline-variant:    #324a35;
+
+  --color-primary:              #5cb87a;
+  --color-primary-dark:         #7fcc97;
+  --color-primary-deep:         #3f8a54;
+  --color-primary-light:        #8fd6a2;
+  --color-primary-container:    #143322;
+  --color-on-primary:           #042114;
+  --color-on-primary-container: #c7ecd2;
+  --color-cta-accent:           #0a4522;
+
+  --color-secondary:              #d4a617;
+  --color-secondary-text:         #d4a617;
+  --color-secondary-strong:       #d4a617;
+  --color-secondary-light:        #dbb32e;
+  --color-secondary-container:    #3a2700;
+  --color-on-secondary:           #3a2700;
+  --color-on-secondary-container: #fbe89a;
+
+  --color-tertiary:              #e0935a;
+  --color-tertiary-deep:         #b5601a;
+  --color-tertiary-container:    #3d1f00;
+  --color-on-tertiary:           #3d1f00;
+  --color-on-tertiary-container: #ffe0c7;
+
+  --color-accent:      #7db8dd;
+  --color-accent-dark: #5b9dc4;
+  --color-accent-light: #a8d0e8;
+  --color-on-accent:   #04182a;
+
+  --color-sponsored:           #d76d88;
+  --color-sponsored-light:      #e1aab8;
+  --color-on-sponsored:        #280b12;
+  --color-sponsored-container: #32151d;
+
+  /* AUDIT FIX: mirrors the @media(prefers-color-scheme: dark) block above
+     — same success/primary + info/accent hue-collision fix, kept in sync
+     here for the manual `.dark` class toggle. */
+  --color-success: #2dd4bf;
+  --color-success-light: #86efac;
+  --color-success-container: #052e16;
+  --color-on-success: #052e16;
+
+  --color-warning: #fbbf24;
+  --color-warning-light: #fcd34d;
+  --color-warning-container: #2a1a00;
+  --color-on-warning: #2a1a00;
+
+  --color-info: #818cf8;
+  --color-info-light: #7dd3fc;
+  --color-info-container: #0c2436;
+  --color-on-info: #0c2436;
+
+  --color-error:    #fca5a5;
+  --color-error-light: #fecaca;
+  --color-error-container: #450a0a;
+  --color-on-error: #450a0a;
+
+  --color-vip-gradient: linear-gradient(135deg, #062e16 0%, #0a4522 30%, #143322 60%, #f2c14e 100%);
+  --color-gold-gradient: linear-gradient(135deg, #f7d774 0%, #dbb32e 100%);
+  --color-emerald-gradient: linear-gradient(135deg, #143322 0%, #3f8a54 100%);
+  --color-cream-gradient: linear-gradient(180deg, #0a110a 0%, #131e15 100%);
+  --color-gold-text: #fbe89a;
+  --color-gold-light: #dbb32e;
+  --color-gold-rgb: 219, 179, 46;
+  --color-sponsored-bg: var(--color-sponsored);
+  --color-success-bg: var(--color-success);
+  --color-success-on: var(--color-on-success);
+  --color-danger-bg: var(--color-error);
+  --color-on-danger: var(--color-on-error);
+}
+
+html.dark #root > div {
+  background-image:
+    radial-gradient(ellipse 90% 55% at 88% -12%, rgb(92 184 122 / 0.05), transparent 60%),
+    radial-gradient(ellipse 70% 45% at -8% 105%, rgb(212 166 23 / 0.03), transparent 55%);
+}
+
+/* Color-scheme hints for native UI controls */
+html.dark { color-scheme: dark; }
+html.light { color-scheme: light; }
+
+/* ============================================================
+   Base enhancements
+   ============================================================ */
+html {
+  direction: rtl;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  min-height: 100vh;
+  /* Subtle paper-grain texture for premium feel */
+  background-image:
+    radial-gradient(ellipse 90% 55% at 88% -12%, rgb(15 92 46 / 0.04), transparent 60%),
+    radial-gradient(ellipse 70% 45% at -8% 105%, rgb(184 134 11 / 0.03), transparent 55%);
+  background-attachment: fixed;
+}
+
+/* Selection color — branded */
+::selection {
+  background-color: rgb(15 92 46 / 0.18);
+  color: var(--color-on-surface);
+}
+html.dark ::selection {
+  background-color: rgb(92 184 122 / 0.25);
+  color: var(--color-on-surface);
+}
+
+#root > div {
+  background-image:
+    radial-gradient(ellipse 90% 55% at 88% -12%, rgb(15 92 46 / 0.05), transparent 60%),
+    radial-gradient(ellipse 70% 45% at -8% 105%, rgb(78 166 108 / 0.04), transparent 55%);
+}
+
+/* Dot indicator — refined with gold glow */
+.dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--color-secondary-light); display: inline-block;
+  box-shadow: 0 0 12px rgb(212 166 23 / 0.55);
+  animation: pulse-soft 2.4s ease-in-out infinite;
+}
+
+/* Hide scrollbar utility */
+.hide-scroll::-webkit-scrollbar { display: none; }
+.hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Custom scrollbar — branded */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-surface-container-low); }
+::-webkit-scrollbar-thumb {
+  background: var(--color-outline-variant);
+  border-radius: 8px;
+  border: 2px solid var(--color-surface-container-low);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--color-primary); }
+
+/* Focus ring — accessible & visible */
+button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* Premium card hover lift utility */
+.card-hover {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Glassmorphism utility */
+.glass {
+  background: rgb(255 255 255 / 0.7);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+}
+html.dark .glass {
+  background: rgb(10 17 10 / 0.7);
+}
+
+/* Shimmer skeleton utility */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-container-low) 0%,
+    var(--color-surface-container) 50%,
+    var(--color-surface-container-low) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* Smooth transition utility */
+.transition-smooth {
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Premium text gradient utility */
+.text-gradient-gold {
+  background: var(--color-gold-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.text-gradient-emerald {
+  background: var(--color-emerald-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   Accessibility utilities (V21 Phase 21)
+   ============================================================ */
+
+/* sr-only — visually hidden but available to screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* High-contrast focus for keyboard users */
+.focus-ring:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgb(15 92 46 / 0.2);
+}
+
+/* Skip-link for screen readers */
+.skip-link {
+  position: absolute;
+  top: -40px;
+  inset-inline-start: 0;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  padding: 8px 16px;
+  border-radius: 0 0 var(--radius-md) 0;
+  z-index: 9999;
+  text-decoration: none;
+  transition: top 0.2s ease;
+}
+.skip-link:focus {
+  top: 0;
+}
+
+/* Mark deprecated visually */
+.deprecated {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+/* Image loading placeholder */
+.img-loading {
+  background: var(--color-surface-container);
+  position: relative;
+  overflow: hidden;
+}
+.img-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.4),
+    transparent
+  );
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* ============================================================
+   VIP Animations & Utility Classes (V54)
+   ============================================================ */
+
+/* VIP Pulse Glow — golden pulsing ring effect */
+@keyframes vip-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--color-gold-rgb), 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(var(--color-gold-rgb), 0); }
+}
+
+/* Shimmer Gold — moving gold highlight for premium elements */
+@keyframes shimmer-gold {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Crown Float — gentle floating animation for crown icons */
+@keyframes crown-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(5deg); }
+}
+
+/* Gold Sparkle — subtle sparkle for VIP badges */
+@keyframes gold-sparkle {
+  0%, 100% { opacity: 1; filter: brightness(1); }
+  50% { opacity: 0.8; filter: brightness(1.2); }
+}
+
+/* VIP Border Shine — animated border gradient */
+@keyframes vip-border-shine {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ── VIP Utility Classes ── */
+
+/* Golden pulse glow for VIP elements */
+.vip-glow {
+  animation: vip-pulse 2s ease-in-out infinite;
+}
+
+/* Floating crown animation */
+.crown-float {
+  animation: crown-float 3s ease-in-out infinite;
+}
+
+/* Gold text with gradient fill */
+.text-vip-gold {
+  background: var(--color-gold-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Shimmer gold background effect */
+.shimmer-gold {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--color-gold-rgb), 0.15) 25%,
+    rgba(var(--color-gold-rgb), 0.3) 50%,
+    rgba(var(--color-gold-rgb), 0.15) 75%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-gold 2.5s linear infinite;
+}
+
+/* VIP card border with animated shine */
+.vip-border-shine {
+  position: relative;
+}
+.vip-border-shine::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--color-gold-light),
+    var(--color-secondary),
+    var(--color-gold-light),
+    var(--color-secondary),
+    var(--color-gold-light)
+  );
+  background-size: 300% 100%;
+  animation: vip-border-shine 4s linear infinite;
+  -webkit-mask: 
+    linear-gradient(#fff 0 0) content-box, 
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* VIP profile button glow effect */
+.vip-profile-glow {
+  box-shadow: 
+    0 0 0 2px var(--color-gold-light),
+    0 0 20px rgba(var(--color-gold-rgb), 0.3),
+    0 0 40px rgba(var(--color-gold-rgb), 0.1);
+}
+
+/* Gold sparkle animation for icons */
+.gold-sparkle {
+  animation: gold-sparkle 2s ease-in-out infinite;
+}
+
+/* Reduced motion support for VIP animations */
+@media (prefers-reduced-motion: reduce) {
+  .vip-glow,
+  .crown-float,
+  .shimmer-gold,
+  .vip-border-shine::before,
+  .gold-sparkle {
+    animation: none !important;
+  }
+}
+
+/* Hides the scrollbar on the featured-products horizontal snap carousel
+   (MarketplaceView) while keeping it scrollable — cross-browser. */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}

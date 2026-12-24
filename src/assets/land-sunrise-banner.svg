@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%"  stop-color="#FFF3C4" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#F4B942" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#F4B942" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sunCore" cx="42%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#FFF6D9"/>
+      <stop offset="55%" stop-color="#FFDD73"/>
+      <stop offset="100%" stop-color="#F4B942"/>
+    </radialGradient>
+    <!-- Green land: bright grassy green up top fading to a deeper leaf
+         green toward the front — reads as real, sunlit farmland/grass
+         rather than a flat color block. -->
+    <linearGradient id="landFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9ACB57"/>
+      <stop offset="100%" stop-color="#6FAE3A"/>
+    </linearGradient>
+    <linearGradient id="landMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7CB342"/>
+      <stop offset="100%" stop-color="#4E8B27"/>
+    </linearGradient>
+    <linearGradient id="landNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4C8A28"/>
+      <stop offset="100%" stop-color="#2E5F17"/>
+    </linearGradient>
+    <!-- Soft sunlight wash across the grass -->
+    <radialGradient id="sunlightWash" cx="50%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#FFF3C4" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#FFF3C4" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="landClip">
+      <path d="M0,330 Q220,300 460,322 T900,308 T1200,326 L1200,500 L0,500 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Sun: glow + disc, high enough in the frame to read clearly -->
+  <circle cx="620" cy="190" r="240" fill="url(#sunGlow)"/>
+  <circle cx="620" cy="190" r="78" fill="url(#sunCore)"/>
+
+  <!-- Rolling green land, three depth layers -->
+  <path d="M0,300 Q200,270 420,292 T820,278 T1200,296 L1200,500 L0,500 Z" fill="url(#landFar)" opacity="0.85"/>
+  <path d="M0,330 Q220,300 460,322 T900,308 T1200,326 L1200,500 L0,500 Z" fill="url(#landMid)"/>
+  <path d="M0,380 Q240,352 480,374 T940,360 T1200,378 L1200,500 L0,500 Z" fill="url(#landNear)"/>
+
+  <!-- Subtle grass texture on the near field -->
+  <g clip-path="url(#landClip)" stroke="#1E4A0E" stroke-width="2" opacity="0.25" stroke-linecap="round">
+    <path d="M60,500 L52,430"/><path d="M140,500 L132,420"/><path d="M230,500 L222,432"/>
+    <path d="M330,500 L322,418"/><path d="M430,500 L424,428"/><path d="M540,500 L534,414"/>
+    <path d="M650,500 L644,424"/><path d="M760,500 L754,412"/><path d="M870,500 L864,420"/>
+    <path d="M980,500 L974,410"/><path d="M1080,500 L1074,422"/><path d="M1160,500 L1154,412"/>
+  </g>
+
+  <!-- Warm sunlight wash tying the sun and the field together -->
+  <rect x="0" y="0" width="1200" height="500" fill="url(#sunlightWash)"/>
+</svg>
