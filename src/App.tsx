@@ -532,7 +532,7 @@ export default function App() {
   //  App Mode (simulated phone frame)
   // ============================================================
 
-  if (isAppMode) {
+  if (isAppMode && !isAppInstalled && typeof window !== 'undefined' && window.innerWidth >= 768) {
     return (
       <div className="min-h-screen bg-[var(--color-on-surface)] flex flex-col items-center justify-center p-2 sm:p-4 font-sans selection:bg-primary/30" dir={dir}>
         <div className="mb-3 flex gap-3 items-center justify-between w-full max-w-sm px-2">
@@ -611,7 +611,7 @@ export default function App() {
 
       <Header activeTab={activeTab} setActiveTab={navigateTo} onProfileClick={() => navigateTo('profile')} currentUser={currentUser} onCommunityClick={() => setShowCommunityQA(true)} showToast={showToast} />
 
-      <main id="main-content" className="flex-grow max-w-7xl mx-auto px-4 py-6 md:px-8 pb-32 w-full">
+      <main id="main-content" className="flex-grow max-w-7xl mx-auto px-2.5 sm:px-4 py-3 sm:py-6 md:px-8 pb-24 sm:pb-32 w-full">
         {renderViews()}
       </main>
 

@@ -72,7 +72,7 @@ export default function VipBannerCarousel({ isRtl, products, onSelect }: Props) 
 
           <div className="relative flex flex-col sm:flex-row items-center gap-4 px-5 py-6 md:px-8 md:py-7 min-h-[132px]">
             <div className="flex items-center gap-4 flex-1 min-w-0">
-              <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center shadow-lg shrink-0 overflow-hidden"
+              <div className="w-11 h-11 md:w-16 md:h-16 rounded-2xl flex items-center justify-center shadow-lg shrink-0 overflow-hidden"
                 style={{ boxShadow: '0 4px 20px rgba(var(--color-gold-rgb), 0.35)' }}
               >
                 {product.images?.[0]

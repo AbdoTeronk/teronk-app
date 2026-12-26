@@ -32,9 +32,20 @@ export interface UsePwaResult {
 }
 
 export function usePWA(): UsePwaResult {
-  const [isAppMode, setIsAppMode] = useState<boolean>(() =>
-    localStorage.getItem('teronk_app_mode') === 'true',
-  );
+  const isStandaloneNow =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true);
+  const isSmallScreen =
+    typeof window !== 'undefined' && window.innerWidth < 768;
+
+  const [isAppMode, setIsAppMode] = useState<boolean>(() => {
+    if (isStandaloneNow || isSmallScreen) {
+      localStorage.removeItem('teronk_app_mode');
+      return false;
+    }
+    return localStorage.getItem('teronk_app_mode') === 'true';
+  });
   const [isAppInstalled, setIsAppInstalled] = useState<boolean>(() =>
     window.matchMedia?.('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true,
@@ -61,8 +72,8 @@ export function usePWA(): UsePwaResult {
     const onInstalled = () => {
       setIsAppInstalled(true);
       setDeferredInstallPrompt(null);
-      setIsAppMode(true);
-      localStorage.setItem('teronk_app_mode', 'true');
+      setIsAppMode(false);
+      localStorage.removeItem('teronk_app_mode');
     };
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
@@ -93,8 +104,8 @@ export function usePWA(): UsePwaResult {
     setShowInstallModal(false);
     if (choice.outcome === 'accepted') {
       setIsAppInstalled(true);
-      setIsAppMode(true);
-      localStorage.setItem('teronk_app_mode', 'true');
+      setIsAppMode(false);
+      localStorage.removeItem('teronk_app_mode');
     }
     setDeferredInstallPrompt(null);
   }, [isAppInstalled, deferredInstallPrompt]);

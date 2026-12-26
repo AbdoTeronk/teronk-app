@@ -204,6 +204,20 @@ function ErrorBoundaryFallbackUI({ error, onReset }: { error: Error; onReset: ()
   );
 }
 
+
+// Auto-recover once when a lazy-loaded chunk hash changes after a new deploy.
+window.addEventListener('vite:preloadError', (event) => {
+  const key = 'teronk_chunk_reload_once';
+  if (!sessionStorage.getItem(key)) {
+    sessionStorage.setItem(key, '1');
+    event.preventDefault();
+    window.location.reload();
+  }
+});
+window.addEventListener('load', () => {
+  setTimeout(() => sessionStorage.removeItem('teronk_chunk_reload_once'), 10000);
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

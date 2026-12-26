@@ -113,7 +113,7 @@ function ProductCardImpl({ product: p, index = 0, onSelect, onToggleFavorite, is
       role="button"
       tabIndex={0}
       aria-label={isRtl ? `${p.title} — ${formatPrice(p.price, 'ar')} ${p.unit}` : `${p.titleEn} — ${formatPrice(p.price, 'en')} ${p.unitEn}`}
-      className={`group relative bg-surface rounded-xl overflow-hidden border cursor-pointer shadow-sm transition-all duration-300 hover:shadow-lg ${
+      className={`group relative bg-surface rounded-2xl overflow-hidden border cursor-pointer shadow-[0_2px_10px_-4px_rgba(0,0,0,0.08)] transition-all duration-300 hover:shadow-lg active:scale-[0.98] ${
         isFeaturedCard 
           ? 'border-[var(--color-gold-light)]/60 hover:border-[var(--color-gold-light)]' 
           : showsFeaturedBadge(p.promotedPackage)
@@ -121,7 +121,7 @@ function ProductCardImpl({ product: p, index = 0, onSelect, onToggleFavorite, is
             : 'border-outline-variant/70'
       } ${isFeaturedCard ? 'vip-border-shine' : ''}`}
     >
-      <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-primary-container via-surface-container-low to-surface-container rounded-t-xl border border-outline-variant/70 shadow-inner">
+      <div className="relative aspect-[4/3] sm:aspect-square overflow-hidden bg-gradient-to-br from-primary-container via-surface-container-low to-surface-container">
         {/* HARMONY FIX: gradient used to end on `tertiary-container`
             (terracotta), adding a third competing hue to a purely
             decorative background behind the product emoji. Ends on the
@@ -130,8 +130,8 @@ function ProductCardImpl({ product: p, index = 0, onSelect, onToggleFavorite, is
         {/* Placeholder محسّن - يظهر عند عدم وجود صورة */}
         {!p.images?.[0] && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 group-hover:scale-105 transition-transform duration-500">
-            <span className="text-6xl drop-shadow-md" role="img" aria-label={p.category}>{getProductEmoji(p)}</span>
-            <span className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
+            <span className="text-4xl sm:text-4xl sm:text-6xl drop-shadow-md" role="img" aria-label={p.category}>{getProductEmoji(p)}</span>
+            <span className={`text-3xs sm:text-xs font-semibold px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-full ${
               isFeaturedCard 
                 ? 'bg-[var(--color-gold-light)]/20 text-[var(--color-gold-dark)]' 
                 : 'bg-primary-container/50 text-on-primary-container'
@@ -160,13 +160,13 @@ function ProductCardImpl({ product: p, index = 0, onSelect, onToggleFavorite, is
           </div>
         )}
         {showsFeaturedBadge(p.promotedPackage) && (
-          <div className={`absolute top-0 ${isRtl ? 'right-0' : 'left-0'} bg-sponsored text-on-sponsored text-3xs font-semibold px-2.5 py-1 ${isRtl ? 'rounded-bl-lg' : 'rounded-br-lg'} flex items-center gap-1`}>
+          <div className={`absolute top-0 ${isRtl ? 'right-0' : 'left-0'} bg-sponsored text-on-sponsored text-3xs font-semibold px-2 py-0.5 sm:px-2.5 sm:py-1 ${isRtl ? 'rounded-bl-lg' : 'rounded-br-lg'} flex items-center gap-1`}>
             <Star className="w-3 h-3 fill-current" />
             {isRtl ? 'مميز' : 'Featured'}
           </div>
         )}
         {!p.isFeatured && isFreshListing(p.createdAt) && (
-          <div className={`absolute top-2 ${isRtl ? 'right-2' : 'left-2'} bg-primary text-on-primary text-3xs font-semibold px-2 py-1 rounded-full flex items-center gap-1 shadow-md`}>
+          <div className={`absolute top-2 ${isRtl ? 'right-2' : 'left-2'} bg-primary text-on-primary text-3xs font-semibold px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-full flex items-center gap-1 shadow-md`}>
             <Sparkles className="w-3 h-3" />
             {isRtl ? 'جديد' : 'New'}
           </div>
@@ -178,7 +178,7 @@ function ProductCardImpl({ product: p, index = 0, onSelect, onToggleFavorite, is
           // announces "Added to favorites" / "Removed from favorites".
           aria-label={p.isFavorite ? t('product.removeFromFavorites') : t('product.addToFavorites')}
           aria-pressed={p.isFavorite}
-          className={`absolute top-2 ${isRtl ? 'left-2' : 'right-2'} w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-sm transition-all ${
+          className={`absolute top-2 ${isRtl ? 'left-2' : 'right-2'} w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center backdrop-blur-sm transition-all ${
             p.isFavorite ? 'bg-[var(--color-sponsored-bg)] text-white' : 'bg-surface/85 text-on-surface-variant hover:text-[var(--color-sponsored-light)]'
           }`}
         >
@@ -192,9 +192,9 @@ function ProductCardImpl({ product: p, index = 0, onSelect, onToggleFavorite, is
           </div>
         )}
       </div>
-      <div className="p-4">
+      <div className="p-2.5 sm:p-4">
         <div className="flex items-start justify-between gap-2 mb-1">
-          <h4 className="font-display font-medium text-sm text-on-surface leading-snug line-clamp-1">
+          <h4 className="font-display font-semibold text-xs sm:text-sm text-on-surface leading-snug line-clamp-1">
             {isRtl ? p.title : p.titleEn}
           </h4>
           {/* HARMONY FIX: this pill used to be a solid `tertiary-container`
@@ -212,20 +212,20 @@ function ProductCardImpl({ product: p, index = 0, onSelect, onToggleFavorite, is
             <Star className="w-3 h-3 fill-[var(--color-secondary-light)] text-[var(--color-secondary-light)]" />{p.rating}
           </span>
         </div>
-        <div className="flex items-center gap-1 text-xs text-on-surface-variant mb-3">
+        <div className="flex items-center gap-1 text-3xs sm:text-xs text-on-surface-variant mb-2 sm:mb-3">
           <MapPin className="w-3 h-3 shrink-0" />
           <span className="line-clamp-1">{isRtl ? p.location : p.locationEn}</span>
         </div>
         <div className="flex items-end justify-between gap-2">
           <div>
-            <div className="font-display text-xl font-extrabold text-primary leading-none">
+            <div className="font-display text-base sm:text-xl font-extrabold text-primary leading-none">
               {formatPrice(p.price, isRtl ? 'ar' : 'en')}
             </div>
             <div className="text-3xs text-on-surface-variant mt-1 font-semibold">
               {isRtl ? p.unit : p.unitEn}
             </div>
           </div>
-          <div className="text-end">
+          <div className="text-end hidden sm:block">
             <div className="text-xs font-medium text-on-surface line-clamp-1">{p.farmerName}</div>
             <div className="flex items-center gap-1 justify-end text-3xs text-on-surface-variant">
               <BadgeCheck className="w-3 h-3 text-secondary" />

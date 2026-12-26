@@ -132,7 +132,7 @@ function TransportView({ lang, providers, products = [], onAddVehicleClick, onPr
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-12 bg-surface-container-low border border-outline-variant rounded-xl pl-4 pr-12 text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary text-sm text-right"
+              className="w-full h-12 bg-surface-container-low border border-outline-variant rounded-xl ps-12 pe-4 text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary text-sm text-start"
               placeholder={isRtl ? "البحث عن مسار أو شاحنة..." : "Search routes or vehicle types..."}
               dir="rtl"
             />
@@ -201,12 +201,12 @@ function TransportView({ lang, providers, products = [], onAddVehicleClick, onPr
       </section>
 
       {/* Become a Provider CTA */}
-      <section className="relative overflow-hidden bg-primary text-white rounded-2xl p-6 shadow-md flex items-center justify-between">
-        <div className="z-10 relative space-y-2">
+      <section className="relative overflow-hidden bg-primary text-white rounded-2xl p-3.5 sm:p-6 shadow-md flex items-center justify-between gap-3">
+        <div className="z-10 relative space-y-1 sm:space-y-2 flex-1 min-w-0">
           <h2 className="font-sans font-bold text-lg md:text-xl">
             {isRtl ? "اربح مع تيرونك" : "Earn with Teronk"}
           </h2>
-          <p className="text-xs md:text-sm text-white/90 max-w-[240px]">
+          <p className="text-3xs sm:text-xs md:text-sm text-white/90 line-clamp-1 sm:line-clamp-none sm:max-w-[260px]">
             {isRtl 
               ? "سجل أسطولك أو شاحنتك وابدأ في نقل المحاصيل الزراعية اليوم."
               : "Register your fleet and start moving premium harvests today."
@@ -214,7 +214,7 @@ function TransportView({ lang, providers, products = [], onAddVehicleClick, onPr
           </p>
           <button 
             onClick={onAddVehicleClick}
-            className="mt-2 px-5 py-2 bg-secondary-container hover:bg-secondary-container/90 text-on-secondary-container rounded-full text-xs font-medium transition-all hover:scale-105 active:scale-95 duration-150 cursor-pointer"
+            className="mt-1.5 sm:mt-2 px-4 py-1.5 sm:px-5 sm:py-2 bg-secondary-container hover:bg-secondary-container/90 text-on-secondary-container rounded-full text-xs font-semibold transition-all hover:scale-105 active:scale-95 duration-150 cursor-pointer"
           >
             {isRtl ? "أضف مركبتك الآن" : "Add Your Vehicle"}
           </button>

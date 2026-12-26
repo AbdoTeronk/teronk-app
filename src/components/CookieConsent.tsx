@@ -93,7 +93,7 @@ export default function CookieConsent({ lang }: { lang: 'ar' | 'en' }): React.Re
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 60 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="fixed bottom-0 inset-x-0 z-[110] px-3 pb-3 sm:pb-4"
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-0 inset-x-0 z-[110] px-3 pb-2 sm:pb-4"
         dir={isRtl ? 'rtl' : 'ltr'}
       >
         <div
@@ -101,7 +101,7 @@ export default function CookieConsent({ lang }: { lang: 'ar' | 'en' }): React.Re
           role="dialog"
           aria-modal="true"
           aria-label={isRtl ? 'موافقة ملفات الارتباط' : 'Cookie consent'}
-          className="max-w-3xl mx-auto bg-surface border border-outline-variant rounded-2xl shadow-lift p-4 sm:p-5 space-y-4"
+          className="max-w-3xl mx-auto bg-surface border border-outline-variant rounded-2xl shadow-lift p-3 sm:p-5 space-y-2.5 sm:space-y-4"
         >
           {!managing ? (
             <>

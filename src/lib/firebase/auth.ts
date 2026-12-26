@@ -150,14 +150,22 @@ export const signInWithGoogleAccount = async (): Promise<AppUserProfile | null> 
   const auth = getAuthInstance();
   if (!auth) throw new Error('Firebase is not initialized');
   const provider = new GoogleAuthProvider();
-  if (isMobileDevice()) {
-    // Navigates away; result is picked up by getGoogleRedirectResult() after reload.
-    await signInWithRedirect(auth, provider);
-    return null;
+  try {
+    const cred = await signInWithPopup(auth, provider);
+    logAnalyticsEvent('login', { method: 'google' });
+    return upsertGoogleProfile(cred.user);
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code || '';
+    if (
+      isMobileDevice() &&
+      (code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment')
+    ) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw err;
   }
-  const cred = await signInWithPopup(auth, provider);
-  logAnalyticsEvent('login', { method: 'google' });
-  return upsertGoogleProfile(cred.user);
 };
 
 // Call once on app startup (e.g. in a top-level useEffect) to pick up the

@@ -165,7 +165,7 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
   return (
     <div className="space-y-6 pb-24" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* Header Banner */}
-      <div className="relative overflow-hidden bg-primary-dark rounded-b-3xl pt-20 pb-16 px-6">
+      <div className="relative overflow-hidden bg-primary-dark rounded-b-2xl sm:rounded-b-3xl pt-7 pb-6 px-4 sm:pt-16 sm:pb-12 sm:px-6">
         {/* Land field hero photo — bundled local JPG asset (kept under the
             img-src 'self' CSP directive, no external host). Source photo is
             portrait-oriented, so `bg-position` is biased toward the lower
@@ -182,7 +182,7 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
             dark/60 near the top — to wash the art out almost entirely). */}
         <div className="absolute inset-0 bg-gradient-to-t from-primary-dark/90 via-primary-dark/35 to-transparent"></div>
         <div className="relative z-10 text-center space-y-4">
-          <h1 className="text-3xl md:text-4xl font-black text-white">
+          <h1 className="text-2xl sm:text-2xl sm:text-3xl md:text-4xl font-black text-white">
             {isRtl ? "سوق الأراضي الزراعية" : "Agricultural Lands Market"}
           </h1>
         </div>
@@ -210,7 +210,7 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
               <button
                 key={filter.id}
                 onClick={() => setActiveFilter(filter.id)}
-                className={`px-6 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-all flex-shrink-0 ${
+                className={`px-3.5 py-1.5 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex-shrink-0 active:scale-95 ${
                   activeFilter === filter.id 
                     ? 'bg-primary-dark text-white shadow-md' 
                     : 'bg-[var(--color-surface-container-lowest)] text-on-surface-variant border border-outline-variant hover:bg-surface-container-low'
@@ -229,7 +229,7 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
         <WeatherWidget lang={lang} className="max-w-sm" />
 
         {/* Listings Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
           {filteredLands.map(land => (
             <div
               key={land.id}

@@ -600,7 +600,7 @@ export default React.memo(function ProductDetailsView({
         <div className="lg:col-span-5 space-y-6">
 
           {/* Header & Farmer Section */}
-          <div className="bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/35 shadow-sm space-y-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-4 sm:p-6 border border-outline-variant/35 shadow-sm space-y-3 sm:space-y-4">
             <div className="flex justify-between items-start">
               <div>
                 <span className={`inline-block bg-secondary-container text-on-secondary-container px-3 py-1 rounded-full text-3xs font-medium uppercase mb-2 ${isRtl ? 'tracking-normal' : 'tracking-wider'}`}>
@@ -1009,7 +1009,7 @@ export default React.memo(function ProductDetailsView({
           <h2 className="text-base font-extrabold text-on-surface">
             {isRtl ? 'إعلانات مشابهة' : 'Similar Listings'}
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             {similarProducts.map((sim, idx) => (
               <ProductCard
                 key={sim.id}
@@ -1225,7 +1225,7 @@ function ProductReviewsSection({
   };
 
   return (
-    <div className="bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/35 shadow-sm space-y-4" aria-busy={eligible === null}>
+    <div className="bg-surface-container-lowest rounded-2xl p-4 sm:p-6 border border-outline-variant/35 shadow-sm space-y-3 sm:space-y-4" aria-busy={eligible === null}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Star className="w-4 h-4 fill-secondary-light text-secondary-light" />

@@ -152,8 +152,8 @@
      below Tailwind's built-in text-xs (12px). Badges, timestamps,
      counters, and meta-labels use text-3xs; anything at 11–13px moves
      to the existing text-xs; the single 15px outlier moves to text-sm. */
-  --text-3xs: 0.625rem;           /* 10px */
-  --text-3xs--line-height: 0.875rem; /* 14px */
+  --text-3xs: 0.71875rem;           /* 10px */
+  --text-3xs--line-height: 1rem; /* 14px */
 
   /* ── Shape (refined radius scale) ── */
   --radius-xs: 0.125rem;
@@ -746,4 +746,28 @@ html.dark .glass {
 }
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
+}
+
+
+/* === MOBILE-NATIVE POLISH (v70.3.0) === */
+html, body {
+  overscroll-behavior-y: contain;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+button, a, [role="button"], select, input {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.hide-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+
+/* prevent mobile input auto-zoom (v70.4.0) */
+@media (max-width: 640px) {
+  input, select, textarea {
+    font-size: 16px;
+  }
 }

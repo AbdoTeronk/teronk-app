@@ -432,9 +432,9 @@ function MarketplaceView({
       <div>
         <div className="flex items-stretch overflow-hidden rounded-xl border border-outline-variant/70 bg-surface shadow-sm">
           {/* شارة LIVE - محسّنة */}
-          <div className="flex items-center gap-2 px-4 bg-gradient-to-r from-primary to-primary/90 text-white font-semibold text-xs uppercase tracking-wider shrink-0 z-10">
+          <div className="flex items-center gap-1.5 px-2.5 sm:px-4 bg-gradient-to-r from-primary to-primary/90 text-white font-semibold text-3xs sm:text-xs shrink-0 z-10">
             <Radio className={`w-4 h-4 ${priceMeta?.live ? 'animate-pulse' : 'opacity-60'}`} />
-            <span>{isRtl ? (priceMeta?.live ? '🔴 مباشر' : priceMeta?.stale ? '⚠️ بيانات قديمة' : '⏸ آخر تحديث') : (priceMeta?.live ? '🔴 Live' : priceMeta?.stale ? '⚠️ Stale data' : '⏸ Last update')}</span>
+            <span>{isRtl ? (priceMeta?.live ? 'مباشر' : 'البورصة') : (priceMeta?.live ? 'Live' : 'Prices')}</span>
           </div>
           {/* شريط التمرير - محسّن */}
           <div dir="ltr" className="relative flex-1 overflow-hidden py-1">
@@ -563,9 +563,9 @@ function MarketplaceView({
         <div className="absolute inset-0 opacity-[0.04] pointer-events-none"
           style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
 
-        <div className="relative flex flex-col sm:flex-row items-center gap-4 px-5 py-6 md:px-8 md:py-7">
+        <div className="relative flex flex-row items-center justify-between gap-2.5 sm:gap-4 px-3.5 py-3 sm:px-6 sm:py-5 md:px-8 md:py-7">
           <div className="flex items-center gap-4 flex-1 min-w-0">
-            <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center shadow-lg shrink-0"
+            <div className="w-10 h-10 sm:w-12 sm:h-12 md:w-16 md:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg shrink-0"
               style={{
                 background: 'var(--color-gold-gradient)',
                 boxShadow: '0 4px 20px rgba(var(--color-gold-rgb), 0.35)',
@@ -586,10 +586,10 @@ function MarketplaceView({
                   {isRtl ? 'مميز' : 'Premium'}
                 </span>
               </div>
-              <h2 className="font-display text-xl md:text-2xl lg:text-[1.7rem] font-extrabold text-white leading-tight">
+              <h2 className="font-display text-base sm:text-xl md:text-2xl lg:text-[1.7rem] font-extrabold text-white leading-tight">
                 {t('vip.title')}
               </h2>
-              <p className="text-white/65 text-xs md:text-sm mt-1 leading-relaxed">
+              <p className="text-white/75 text-3xs sm:text-xs md:text-sm mt-0.5 sm:mt-1 leading-snug line-clamp-1 sm:line-clamp-none">
                 {t('vip.features')}
               </p>
             </div>
@@ -599,7 +599,7 @@ function MarketplaceView({
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => onAddProductClick()}
-              className="flex items-center gap-2 font-semibold text-sm px-6 py-3 rounded-full shadow-lg transition-all shrink-0"
+              className="flex items-center gap-2 font-semibold text-xs sm:text-sm px-5 py-2.5 sm:px-6 sm:py-3 rounded-full shadow-lg transition-all shrink-0"
               style={{
                 background: 'var(--color-gold-gradient)',
                 color: 'var(--color-gold-text)',
@@ -640,7 +640,7 @@ function MarketplaceView({
                 onChange={e => setQuery(e.target.value)}
                 placeholder={t('product.search')}
                 aria-label={t('product.search')}
-                className={`w-full bg-surface border border-outline-variant rounded-full py-2.5 ${isRtl ? 'pr-10 pl-4' : 'pl-10 pr-4'} text-sm outline-none focus:border-secondary focus:ring-4 focus:ring-secondary/15 transition-all placeholder:text-on-surface-variant/60 shadow-sm`}
+                className={`w-full bg-surface border border-outline-variant rounded-full py-2 sm:py-2.5 ${isRtl ? 'pr-10 pl-4' : 'pl-10 pr-4'} text-sm outline-none focus:border-secondary focus:ring-4 focus:ring-secondary/15 transition-all placeholder:text-on-surface-variant/60 shadow-sm`}
               />
             </div>
             <button
@@ -722,15 +722,36 @@ function MarketplaceView({
 
           <AnimatePresence>
             {showFilters && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden"
-              >
-                <div className="bg-surface-container-low border border-outline-variant/70 rounded-2xl p-4 space-y-4">
-                  <div className="flex flex-wrap items-end gap-4">
-                    <div className="min-w-[140px]">
+              <>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setShowFilters(false)}
+                  className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[115] sm:hidden"
+                  aria-hidden="true"
+                />
+                <motion.div
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 24 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="fixed inset-x-0 bottom-0 z-[120] max-h-[82dvh] overflow-y-auto overscroll-contain sm:static sm:z-auto sm:max-h-none sm:overflow-visible"
+                >
+                  <div className="bg-surface sm:bg-surface-container-low border-t sm:border border-outline-variant/70 rounded-t-3xl sm:rounded-2xl p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-4 space-y-3.5 shadow-2xl sm:shadow-none">
+                    <div className="flex items-center justify-between sm:hidden pb-1">
+                      <div className="w-10 h-1 rounded-full bg-outline-variant/80 mx-auto" />
+                      <button
+                        type="button"
+                        onClick={() => setShowFilters(false)}
+                        className="absolute top-3 end-3 p-1.5 rounded-full bg-surface-container text-on-surface-variant"
+                        aria-label={isRtl ? 'إغلاق الفلاتر' : 'Close filters'}
+                      >
+                        <X className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-3 sm:gap-4">
+                    <div className="min-w-0 sm:min-w-[140px]">
                       <label className="block text-xs font-medium text-on-surface-variant mb-1.5">
                         {isRtl ? 'أقل سعر' : 'Min price'}
                       </label>
@@ -743,7 +764,7 @@ function MarketplaceView({
                         className="w-full bg-surface border border-outline-variant rounded-lg px-3 py-2 text-sm outline-none focus:border-secondary focus:ring-4 focus:ring-secondary/15"
                       />
                     </div>
-                    <div className="min-w-[140px]">
+                    <div className="min-w-0 sm:min-w-[140px]">
                       <label className="block text-xs font-medium text-on-surface-variant mb-1.5">
                         {isRtl ? 'أعلى سعر' : 'Max price'}
                       </label>
@@ -816,6 +837,7 @@ function MarketplaceView({
                   )}
                 </div>
               </motion.div>
+              </>
             )}
           </AnimatePresence>
 
@@ -846,7 +868,7 @@ function MarketplaceView({
                 type="button"
                 onClick={() => setLocationFilter('all')}
                 aria-pressed={locationFilter === 'all'}
-                className={`px-3 py-1 rounded-full text-3xs font-semibold whitespace-nowrap border transition-colors ${
+                className={`px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-semibold whitespace-nowrap border transition-colors active:scale-95 ${
                   locationFilter === 'all'
                     ? 'bg-secondary/20 text-secondary border-secondary/40'
                     : 'bg-surface text-on-surface-variant border-outline-variant hover:border-secondary/40'
@@ -862,7 +884,7 @@ function MarketplaceView({
                     type="button"
                     onClick={() => setLocationFilter(active ? 'all' : loc)}
                     aria-pressed={active}
-                    className={`px-3 py-1 rounded-full text-3xs font-semibold whitespace-nowrap border transition-colors ${
+                    className={`px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-semibold whitespace-nowrap border transition-colors active:scale-95 ${
                       active
                         ? 'bg-secondary/20 text-secondary border-secondary/40'
                         : 'bg-surface text-on-surface-variant border-outline-variant hover:border-secondary/40'
@@ -909,11 +931,11 @@ function MarketplaceView({
         )}
 
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
             {[...Array(8)].map((_, i) => (
-              <div key={i} className="bg-surface rounded-xl border border-outline-variant/70 overflow-hidden shadow-sm animate-pulse">
-                <div className="h-44 bg-surface-container" />
-                <div className="p-4 space-y-3">
+              <div key={i} className="bg-surface rounded-2xl border border-outline-variant/50 overflow-hidden shadow-sm animate-pulse">
+                <div className="aspect-[4/3] sm:aspect-square bg-surface-container" />
+                <div className="p-2.5 sm:p-4 space-y-2">
                   <div className="h-4 bg-surface-container rounded w-3/4" />
                   <div className="h-3 bg-surface-container rounded w-1/2" />
                   <div className="h-6 bg-surface-container rounded w-1/3" />
@@ -1050,7 +1072,7 @@ function MarketplaceView({
             )}
 
             {/* Regular Products Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
               {regularProducts.map((p, i) => (
                 <ProductCard
                   key={p.id}

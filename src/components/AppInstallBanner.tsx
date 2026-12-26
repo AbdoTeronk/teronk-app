@@ -1,4 +1,5 @@
-import { Smartphone } from 'lucide-react';
+import { useState } from 'react';
+import { Smartphone, X } from 'lucide-react';
 
 interface AppInstallBannerProps {
   lang: 'ar' | 'en';
@@ -7,26 +8,45 @@ interface AppInstallBannerProps {
   onToggleAppMode: () => void;
 }
 
-export default function AppInstallBanner({ lang, isInstalled, onInstall, onToggleAppMode }: AppInstallBannerProps) {
+const DISMISS_KEY = 'teronk_install_banner_dismissed';
+
+export default function AppInstallBanner({ lang, isInstalled, onInstall }: AppInstallBannerProps) {
+  const [dismissed, setDismissed] = useState<boolean>(() => {
+    try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; }
+  });
+
+  // Hide completely once installed or dismissed — never crowd mobile UI.
+  if (isInstalled || dismissed) return null;
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    try { localStorage.setItem(DISMISS_KEY, '1'); } catch {}
+  };
+
   return (
-    <div className="bg-gradient-to-r from-primary-dark to-primary text-on-primary px-4 py-2.5 text-center text-xs font-medium flex flex-col sm:flex-row items-center justify-center gap-2.5 border-b border-primary-dark/50 shadow-xs">
-      <div className="flex items-center gap-1.5 justify-center">
-        <Smartphone className="w-4 h-4 text-white" />
-        <span>
-          {lang === 'ar'
-            ? "تطبيق تيرونك الذكي (Teronk App) جاهز للتثبيت والتشغيل المستقل!"
-            : "Teronk Smart Agritech App is ready for standalone simulation installation!"}
+    <div className="bg-gradient-to-r from-primary-dark to-primary text-on-primary px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-medium flex items-center justify-between gap-2 border-b border-primary-dark/40">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <Smartphone className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
+        <span className="truncate">
+          {lang === 'ar' ? 'نزّل تطبيق تيرونك للتصفح السريع' : 'Install Teronk for faster access'}
         </span>
       </div>
-      <div className="flex items-center gap-2">
-        <button onClick={onInstall} className="px-3.5 py-1 bg-black/30 hover:bg-black/40 text-white rounded-lg text-3xs font-semibold uppercase tracking-wider transition-all duration-100 cursor-pointer shadow-md">
-          {isInstalled ? (lang === 'ar' ? 'مثبّت ✓' : 'Installed ✓') : (lang === 'ar' ? 'تثبيت التطبيق 📱' : 'Install App 📱')}
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={onInstall}
+          className="px-3 py-1 bg-white/20 hover:bg-white/30 text-white rounded-full text-3xs font-semibold transition-all active:scale-95 cursor-pointer"
+        >
+          {lang === 'ar' ? 'تثبيت' : 'Install'}
         </button>
-        {isInstalled && (
-          <button onClick={onToggleAppMode} className="px-3 py-1 bg-white/20 hover:bg-white/30 text-white border border-white/60 rounded-lg text-3xs font-semibold transition-all duration-100 cursor-pointer">
-            {lang === 'ar' ? "تفعيل وضع الهاتف" : "Phone View"}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label={lang === 'ar' ? 'إخفاء' : 'Dismiss'}
+          className="p-1 text-white/80 hover:text-white hover:bg-white/15 rounded-full transition-colors cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

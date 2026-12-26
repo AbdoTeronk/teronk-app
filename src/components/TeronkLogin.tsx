@@ -599,7 +599,7 @@ export default function TeronkLogin({ lang, onLogin, onClose, canSkip = false }:
             </button>
           )}
 
-          <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center mx-auto shadow-glow">
+          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-primary flex items-center justify-center mx-auto shadow-glow">
             <TeronkLogo size={40} className="text-on-primary" variant="solid" />
           </div>
 

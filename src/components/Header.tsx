@@ -248,7 +248,7 @@ function Header({
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-[var(--color-surface-container-lowest)] border-b border-outline-variant shadow-sm h-16 w-full flex items-center justify-between px-4 md:px-8">
+    <header className="sticky top-0 z-50 bg-[var(--color-surface-container-lowest)] border-b border-outline-variant shadow-sm h-14 sm:h-16 w-full flex items-center justify-between px-3 sm:px-4 md:px-8">
       {/* Brand Logo and Name */}
       <div
         className="flex items-center gap-2 cursor-pointer group"
@@ -313,10 +313,10 @@ function Header({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -10, scale: 0.97 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className={`absolute top-12 ${isRtl ? 'left-0' : 'right-0'} w-[320px] sm:w-[380px] bg-[var(--color-surface-container-lowest)] border border-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden`}
+                className={`fixed inset-x-3 top-[4.1rem] sm:absolute sm:inset-x-auto sm:top-12 ${isRtl ? 'sm:left-0' : 'sm:right-0'} sm:w-[380px] bg-[var(--color-surface-container-lowest)] border border-outline-variant rounded-2xl sm:rounded-xl shadow-2xl z-50 overflow-hidden`}
                 dir={isRtl ? 'rtl' : 'ltr'}
               >
-                <div className="bg-primary text-on-primary p-4 flex items-center justify-between border-b border-primary-dark/40">
+                <div className="bg-primary text-on-primary px-3.5 py-2.5 sm:p-4 flex items-center justify-between border-b border-primary-dark/40">
                   <div className="flex items-center gap-2">
                     <Bell className="w-4 h-4 text-primary-light" />
                     <h3 className="font-sans font-semibold text-sm text-white">
@@ -350,7 +350,7 @@ function Header({
                   </div>
                 </div>
 
-                <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100" role="listbox">
+                <div className="max-h-[42dvh] sm:max-h-[380px] overflow-y-auto divide-y divide-slate-100 overscroll-contain" role="listbox">
                   {liveNotifications.map((n) => (
                     <div
                       key={n.id}
@@ -484,7 +484,7 @@ function Header({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -8, scale: 0.97 }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    className={`absolute top-12 ${isRtl ? 'left-0' : 'right-0'} w-72 bg-[var(--color-surface-container-lowest)] border-2 rounded-2xl shadow-2xl z-50 overflow-hidden`}
+                    className={`fixed inset-x-4 top-[4.1rem] sm:absolute sm:inset-x-auto sm:top-12 ${isRtl ? 'sm:left-0' : 'sm:right-0'} sm:w-72 bg-[var(--color-surface-container-lowest)] border-2 rounded-2xl shadow-2xl z-50 overflow-hidden`}
                     style={{ borderColor: 'var(--color-gold-light)' }}
                     dir={isRtl ? 'rtl' : 'ltr'}
                   >

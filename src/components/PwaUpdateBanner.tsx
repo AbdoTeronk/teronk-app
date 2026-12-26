@@ -56,7 +56,7 @@ export default function PwaUpdateBanner(): React.ReactElement | null {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 60 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed bottom-4 inset-x-0 z-[105] px-3 flex justify-center pointer-events-none"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:bottom-4 inset-x-0 z-[105] px-3 flex justify-center pointer-events-none"
         >
           <div className="pointer-events-auto max-w-2xl w-full bg-primary text-white border border-primary-deep rounded-2xl shadow-lift px-4 py-3 flex items-center gap-3">
             <RefreshCw className="w-5 h-5 shrink-0 animate-spin-slow" aria-hidden="true" />

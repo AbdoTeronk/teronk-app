@@ -32,7 +32,7 @@ function BottomNav({ activeTab, setActiveTab, onAddListingClick }: BottomNavProp
   const isRtl = dir === 'rtl';
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-50 bg-surface/95 backdrop-blur-md border-t border-outline-variant/70 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_34px_-14px_rgb(46_125_50/0.25)]"
+      className="fixed bottom-0 inset-x-0 z-50 bg-surface/92 backdrop-blur-lg border-t border-outline-variant/50 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_-12px_rgba(0,0,0,0.12)]"
       // V21 Phase 21 — label the navigation region for screen readers.
       aria-label={isRtl ? 'التنقل الرئيسي' : 'Main navigation'}
     >

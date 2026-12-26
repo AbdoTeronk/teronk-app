@@ -658,7 +658,7 @@ onDeleteProduct,
         </p>
 
         {/* The Grid of 4 Packages */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {AD_PACKAGES.map((pkg) => {
             const isVip = pkg.id === 'vip';
             return (
@@ -979,7 +979,7 @@ onDeleteProduct,
         </h3>
         
         {favoriteProducts.length === 0 ? (
-          <div className="p-8 text-center bg-[var(--color-surface-container-lowest)] rounded-xl border border-outline-variant/25">
+          <div className="p-5 sm:p-5 sm:p-8 text-center bg-[var(--color-surface-container-lowest)] rounded-xl border border-outline-variant/25">
             <Heart className="w-8 h-8 text-outline mx-auto mb-2" />
             <p className="text-xs text-outline">
               {isRtl ? "لم تقم بإضافة أي منتج للمفضلة بعد." : "You haven't favorited any listings yet."}
@@ -1026,7 +1026,7 @@ onDeleteProduct,
         </div>
 
         {myAddedProducts.length === 0 ? (
-          <div className="p-8 text-center bg-[var(--color-surface-container-lowest)] rounded-xl border border-outline-variant/25">
+          <div className="p-5 sm:p-5 sm:p-8 text-center bg-[var(--color-surface-container-lowest)] rounded-xl border border-outline-variant/25">
             <Inbox className="w-8 h-8 text-outline mx-auto mb-2" />
             <p className="text-xs text-outline mb-3">
               {isRtl ? "لم تقم بنشر أي إعلانات محاصيل بعد." : "You haven't listed any harvests yet."}

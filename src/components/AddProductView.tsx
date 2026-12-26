@@ -381,7 +381,7 @@ export default function AddProductView({ lang, onPublish, onCancel, currentCount
               onDragLeave={() => setDrag(false)}
               onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files?.length) void addMedia(e.dataTransfer.files); }}
               onClick={() => fileRef.current?.click()}
-              className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${drag ? 'border-primary bg-primary-container/40' : 'border-outline-variant bg-surface-container-low/50 hover:border-primary/50'}`}
+              className={`border-2 border-dashed rounded-xl p-5 sm:p-8 text-center cursor-pointer transition-all ${drag ? 'border-primary bg-primary-container/40' : 'border-outline-variant bg-surface-container-low/50 hover:border-primary/50'}`}
             >
               <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { if (e.target.files) void addMedia(e.target.files); e.target.value = ''; }} />
               {busy ? (

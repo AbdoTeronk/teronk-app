@@ -222,7 +222,8 @@ self.addEventListener('install', (event) => {
           cache.add(new Request(url, { cache: 'reload' })).catch(() => {}),
         ),
       );
-      // Intentionally NOT calling self.skipWaiting() here — doing so
+      self.skipWaiting();
+      // Auto-activate new version (enabled v70.3.1 so mobile gets updates immediately) — doing so
       // makes every new SW activate immediately on install, which
       // fires controllerchange on all open tabs and triggers an
       // automatic page reload (see useServiceWorkerUpdate in
@@ -280,6 +281,9 @@ self.addEventListener('fetch', (event) => {
 
   let url;
   try { url = new URL(request.url); } catch { return; }
+
+  // Never intercept Firebase Auth helper routes (/__/auth/*).
+  if (url.pathname.startsWith('/__/')) return;
 
   // Only intercept cacheable origins; pass through everything else.
   if (!isCacheableOrigin(url)) return;

@@ -135,7 +135,7 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-12 bg-surface-container-low border border-outline-variant rounded-xl pl-4 pr-12 text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary text-sm text-start"
+            className="w-full h-12 bg-surface-container-low border border-outline-variant rounded-xl ps-12 pe-4 text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary text-sm text-start"
             placeholder={isRtl ? "ابحث عن شركات أو خدمات معينة..." : "Search service providers..."}
             dir="rtl"
           />
@@ -148,24 +148,24 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
         <h3 className="font-sans font-bold text-base text-primary">
           {isRtl ? "قطاعات الخدمات" : "Service Sectors"}
         </h3>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="flex overflow-x-auto hide-scroll snap-x snap-mandatory gap-2.5 pb-1 -mx-1 px-1 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:gap-3 md:overflow-visible">
           {sectors.map(sector => (
             <button
               key={sector.id}
               onClick={() => setSelectedSector(sector.id)}
-              className={`p-4 rounded-xl flex flex-col items-center justify-center gap-2 border text-center transition-all active:scale-95 duration-100 cursor-pointer ${
+              className={`shrink-0 min-w-[78px] md:min-w-0 snap-start p-1.5 md:p-4 rounded-xl md:rounded-2xl flex flex-col items-center justify-center gap-1 md:gap-2 border text-center transition-all active:scale-95 duration-100 cursor-pointer ${
                 selectedSector === sector.id
                   ? 'bg-primary-container text-on-primary-container border-primary ring-2 ring-primary-container/20'
                   : 'bg-[var(--color-surface-container-lowest)] border-outline-variant/30 text-on-surface hover:border-primary/50'
               }`}
             >
-              <div className="w-10 h-10 rounded-full bg-surface-container-low flex items-center justify-center text-xl">
+              <div className="w-7 h-7 md:w-10 md:h-10 rounded-full bg-surface-container-low flex items-center justify-center text-base md:text-xl">
                 <span>{sector.icon}</span>
               </div>
-              <span className="text-xs font-semibold leading-tight">
+              <span className="text-3xs md:text-xs font-semibold leading-tight line-clamp-1">
                 {isRtl ? sector.label : sector.labelEn}
               </span>
-              <span className="text-3xs font-bold px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant">
+              <span className="text-3xs font-bold px-1.5 md:px-2 py-0 md:py-0.5 rounded-full bg-surface-container text-on-surface-variant">
                 {sectorCounts[sector.id] ?? 0}
               </span>
             </button>
@@ -184,7 +184,7 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
               <button
                 type="button"
                 onClick={() => setLocationFilter('all')}
-                className={`px-3 py-1 rounded-full text-3xs font-semibold border whitespace-nowrap transition-colors ${locationFilter === 'all' ? 'bg-secondary/20 text-secondary border-secondary/40' : 'bg-surface text-on-surface-variant border-outline-variant'}`}
+                className={`px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-semibold border whitespace-nowrap transition-colors active:scale-95 ${locationFilter === 'all' ? 'bg-secondary/20 text-secondary border-secondary/40' : 'bg-surface text-on-surface-variant border-outline-variant'}`}
               >
                 {isRtl ? 'كل المحافظات' : 'All Locations'}
               </button>
@@ -193,7 +193,7 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
                   key={loc}
                   type="button"
                   onClick={() => setLocationFilter(locationFilter === loc ? 'all' : loc)}
-                  className={`px-3 py-1 rounded-full text-3xs font-semibold border whitespace-nowrap transition-colors ${locationFilter === loc ? 'bg-secondary/20 text-secondary border-secondary/40' : 'bg-surface text-on-surface-variant border-outline-variant'}`}
+                  className={`px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-semibold border whitespace-nowrap transition-colors active:scale-95 ${locationFilter === loc ? 'bg-secondary/20 text-secondary border-secondary/40' : 'bg-surface text-on-surface-variant border-outline-variant'}`}
                 >
                   {loc}
                 </button>
@@ -280,7 +280,7 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
               </div>
 
               {/* Service details */}
-              <div className="p-6 flex-1 flex flex-col justify-between">
+              <div className="p-3.5 sm:p-3.5 sm:p-6 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex justify-between items-start mb-2">
                     <div>
@@ -379,7 +379,7 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
       </section>
 
       {/* Advertising Promoted Banner */}
-      <section className="bg-secondary-container/20 border border-secondary-container/60 rounded-2xl p-6 relative overflow-hidden">
+      <section className="bg-secondary-container/20 border border-secondary-container/60 rounded-2xl p-4 sm:p-6 relative overflow-hidden">
         <div className="relative z-10 max-w-sm space-y-4">
           <h3 className="font-sans font-bold text-base md:text-lg text-on-secondary-container">
             {isRtl ? "وسّع نطاق أعمالك اليوم!" : "Expand Your Professional Reach"}

@@ -101,21 +101,14 @@ export default function WeatherWidget({ lang, lat, lng, className = '' }: Props)
     );
   }
 
-  if (failed || !snapshot) {
-    return (
-      <div className={`flex items-center gap-2 text-xs text-on-surface-variant ${className}`}>
-        <CloudOff className="w-4 h-4" />
-        {isRtl ? 'تعذّر تحميل حالة الطقس حاليًا' : 'Weather is unavailable right now'}
-      </div>
-    );
-  }
+  if (failed || !snapshot) return null;
 
   const { label, emoji } = describeWeatherCode(snapshot.weatherCode, isRtl);
   const tomorrow = snapshot.daily[1];
   const rainComingSoon = snapshot.daily.slice(0, 2).some(d => d.precipitationProbability >= 50);
 
   return (
-    <div className={`bg-[var(--color-surface-container-lowest)] border border-outline-variant/50 rounded-2xl p-4 ${className}`} dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className={`bg-[var(--color-surface-container-lowest)] border border-outline-variant/50 rounded-2xl p-3 sm:p-4 ${className}`} dir={isRtl ? 'rtl' : 'ltr'}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="text-2xl leading-none" aria-hidden="true">{emoji}</span>
