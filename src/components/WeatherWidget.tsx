@@ -136,7 +136,7 @@ export default function WeatherWidget({ lang, lat, lng, className = '' }: Props)
                 ? `⚠️ احتمال أمطار خلال اليومين القادمين (${Math.max(snapshot.daily[0]?.precipitationProbability ?? 0, tomorrow.precipitationProbability)}%) — قد يكون من الأفضل تأجيل الري أو الحصاد.`
                 : `⚠️ Rain is likely in the next 2 days (${Math.max(snapshot.daily[0]?.precipitationProbability ?? 0, tomorrow.precipitationProbability)}%) — consider delaying irrigation or harvest.`)
             : (isRtl
-                ? `غدًا: ${Math.round(tomorrow.tempMinC)}° - ${Math.round(tomorrow.tempMaxC)}°C، احتمال أمطار ${tomorrow.precipitationProbability}%`
+                ? <>غدًا: <span dir="ltr" className="inline-block font-semibold">{Math.round(tomorrow.tempMinC)}°–{Math.round(tomorrow.tempMaxC)}°C</span>، احتمال أمطار {tomorrow.precipitationProbability}%</>
                 : `Tomorrow: ${Math.round(tomorrow.tempMinC)}° - ${Math.round(tomorrow.tempMaxC)}°C, ${tomorrow.precipitationProbability}% chance of rain`)}
         </p>
       )}

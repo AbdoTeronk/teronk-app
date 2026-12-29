@@ -19,7 +19,7 @@ interface TeronkLogoProps {
  * Matches the app icon (icon-192.png / icon-512.png / favicon.svg).
  * Built on a 24x24 grid so it stays crisp from 16px (favicon) up to hero sizes.
  */
-export default function TeronkLogo({ className = "text-primary", size = 44, variant = 'outline' }: TeronkLogoProps) {
+export default function TeronkLogo({ className = "text-primary", size = 44, variant = 'solid' }: TeronkLogoProps) {
   // Brand colors
   const brandGreen = "#0f5c2e";
   const brandWhite = "#ffffff";

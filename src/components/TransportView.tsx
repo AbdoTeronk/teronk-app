@@ -201,7 +201,7 @@ function TransportView({ lang, providers, products = [], onAddVehicleClick, onPr
       </section>
 
       {/* Become a Provider CTA */}
-      <section className="relative overflow-hidden bg-primary text-white rounded-2xl p-3.5 sm:p-6 shadow-md flex items-center justify-between gap-3">
+      <section className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary-dark text-white rounded-2xl p-3.5 sm:p-6 shadow-md flex items-center justify-between gap-3">
         <div className="z-10 relative space-y-1 sm:space-y-2 flex-1 min-w-0">
           <h2 className="font-sans font-bold text-lg md:text-xl">
             {isRtl ? "اربح مع تيرونك" : "Earn with Teronk"}
@@ -238,6 +238,24 @@ function TransportView({ lang, providers, products = [], onAddVehicleClick, onPr
         </div>
 
         <div className="space-y-4">
+          {filteredProviders.length === 0 && (
+            <div className="text-center py-10 px-4 bg-surface rounded-2xl border border-outline-variant/50 shadow-xs space-y-2.5">
+              <div className="text-4xl">🚚</div>
+              <p className="font-bold text-sm text-on-surface">
+                {isRtl ? 'لسه مفيش ناقلين في القسم ده' : 'No carriers in this category yet'}
+              </p>
+              <p className="text-xs text-on-surface-variant max-w-xs mx-auto">
+                {isRtl ? 'كن أول ناقل يضيف مركبته ويستقبل طلبات نقل المحاصيل.' : 'Be the first carrier to list your vehicle and receive requests.'}
+              </p>
+              <button
+                type="button"
+                onClick={onAddVehicleClick}
+                className="mt-1 inline-flex items-center gap-1.5 px-5 py-2 bg-primary text-on-primary rounded-full text-xs font-semibold active:scale-95 transition-transform"
+              >
+                {isRtl ? 'أضف مركبتك الآن' : 'Add Your Vehicle'}
+              </button>
+            </div>
+          )}
           {filteredProviders.map((prov) => {
             const currentQuote = quoteState[prov.id] || 'idle';
             return (
@@ -265,7 +283,7 @@ function TransportView({ lang, providers, products = [], onAddVehicleClick, onPr
                       <Truck className="w-8 h-8 md:w-10 md:h-10 text-primary-container" />
                     )}
                     {prov.isTopRated && (
-                      <span className="absolute -top-1.5 -left-1.5 bg-tertiary text-white px-2 py-0.5 rounded-full text-3xs font-medium uppercase tracking-wider">
+                      <span className="absolute top-1 start-1 bg-tertiary text-white px-1.5 py-0.5 rounded-full text-3xs font-semibold shadow-xs">
                         {isRtl ? "ممتاز" : "Top Rated"}
                       </span>
                     )}
@@ -279,8 +297,8 @@ function TransportView({ lang, providers, products = [], onAddVehicleClick, onPr
 
                   {/* Text Details */}
                   <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-start">
-                      <h4 className="font-sans font-medium text-sm md:text-base text-primary truncate">
+                    <div className="flex justify-between items-start gap-2">
+                      <h4 className="font-sans font-semibold text-[13px] sm:text-base text-primary leading-snug line-clamp-2 sm:truncate">
                         {isRtl ? prov.companyName : prov.companyNameEn}
                       </h4>
                       <div className="flex items-center text-tertiary font-medium text-xs gap-0.5">

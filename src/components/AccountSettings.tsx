@@ -55,7 +55,7 @@ export default function AccountSettings({
           onClick={onExportMyData}
           disabled={isExporting || exportGated}
           title={exportGated ? (isRtl ? 'غير متاح في النسخة المجانية حاليًا' : 'Not available on the free tier yet') : undefined}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-surface-container-high text-on-surface hover:bg-surface-container-highest border border-outline-variant rounded-xl text-xs font-semibold transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-surface-container-high"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-surface-container-high text-on-surface hover:bg-surface-container-highest border border-outline-variant rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:bg-surface-container disabled:text-on-surface-variant disabled:border-outline-variant/60 disabled:cursor-not-allowed"
         >
           {isExporting ? (
             <>
@@ -73,14 +73,14 @@ export default function AccountSettings({
           type="button"
           onClick={onDeleteAccountClick}
           title={undefined}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-error/10 hover:bg-error/20 text-error border border-error/30 rounded-xl text-xs font-semibold transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-error/10"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-error/10 hover:bg-error/20 text-error border border-error/30 rounded-xl text-xs font-semibold transition-colors active:scale-95 cursor-pointer disabled:bg-surface-container disabled:text-on-surface-variant disabled:cursor-not-allowed"
         >
           <Trash2 className="w-4 h-4" />
           {isRtl ? 'حذف حسابي' : 'Delete my account'}
         </button>
       </div>
       {exportGated && (
-        <p className="flex items-start gap-1.5 text-[11px] text-on-surface-variant bg-surface-container-high/60 rounded-lg p-2.5">
+        <p className="flex items-start gap-1.5 text-[11px] text-on-surface-variant bg-surface-container rounded-lg p-2.5">
           <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           {isRtl
             ? 'التصدير الذاتي الكامل يحتاج خوادم Cloud Functions (خطة Firebase المدفوعة) وغير متاح في هذا الإصدار — لطلب نسخة من بياناتك راسلنا (التفاصيل في سياسة الخصوصية). حذف الحساب يعمل مباشرة من جهازك.'

@@ -87,7 +87,7 @@ function E({ msg }: { msg?: string }) {
 }
 function Sec({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <section className="bg-surface border border-outline-variant rounded-2xl p-5 shadow-sm">
+    <section className="bg-surface border border-outline-variant rounded-2xl p-3 sm:p-5 shadow-sm">
       <h3 className="font-sans text-base font-bold text-on-surface flex items-center gap-2 mb-4">{icon}{title}</h3>
       {children}
     </section>
@@ -352,7 +352,7 @@ export default function AddProductView({ lang, onPublish, onCancel, currentCount
   const selectedPackagePrice = AD_PACKAGES.find((p) => p.id === selectedPackage)?.price ?? '';
 
   return (
-    <form onSubmit={submit} className="max-w-3xl mx-auto space-y-6">
+    <form onSubmit={submit} className="max-w-3xl mx-auto space-y-3 sm:space-y-6 pb-6 sm:pb-0">
       <div className="flex items-center gap-3">
         <button type="button" onClick={onCancel} aria-label={rtl ? 'رجوع' : 'Back'} className="w-10 h-10 rounded-full bg-surface border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-primary transition-all">
           {rtl ? <ArrowRight className="w-5 h-5" /> : <ArrowLeft className="w-5 h-5" />}
@@ -381,7 +381,7 @@ export default function AddProductView({ lang, onPublish, onCancel, currentCount
               onDragLeave={() => setDrag(false)}
               onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files?.length) void addMedia(e.dataTransfer.files); }}
               onClick={() => fileRef.current?.click()}
-              className={`border-2 border-dashed rounded-xl p-5 sm:p-8 text-center cursor-pointer transition-all ${drag ? 'border-primary bg-primary-container/40' : 'border-outline-variant bg-surface-container-low/50 hover:border-primary/50'}`}
+              className={`border-2 border-dashed rounded-xl p-3 sm:p-6 text-center cursor-pointer transition-all ${drag ? 'border-primary bg-primary-container/40' : 'border-outline-variant bg-surface-container-low/50 hover:border-primary/50'}`}
             >
               <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { if (e.target.files) void addMedia(e.target.files); e.target.value = ''; }} />
               {busy ? (
@@ -404,7 +404,7 @@ export default function AddProductView({ lang, onPublish, onCancel, currentCount
             </button>
             <E msg={mediaErr || undefined} />
             {(images.length > 0 || video) && (
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 mt-4">
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 sm:gap-2.5 mt-4">
                 {images.map((img, i) => (
                   <div key={img.id} className="relative group aspect-square rounded-lg overflow-hidden border border-outline-variant">
                     <img src={safeMediaUrl(img.url) || SAFE_MEDIA_FALLBACK_SVG} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
@@ -480,7 +480,7 @@ export default function AddProductView({ lang, onPublish, onCancel, currentCount
           </Sec>
 
           <Sec icon={<Coins className="w-4 h-4 text-primary" />} title={rtl ? 'التسعير والكمية (اختياري)' : 'Pricing & quantity (optional)'}>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
               <div><L htmlFor="product-price">{rtl ? 'السعر' : 'Price'}</L><input id="product-price" type="number" step="0.01" value={f.price} onChange={(e) => set('price', e.target.value)} placeholder="0.00" className={cls('price')} /></div>
               <div><L htmlFor="product-unit">{rtl ? 'الوحدة' : 'Unit'}</L><select id="product-unit" value={f.unit} onChange={(e) => set('unit', e.target.value)} className={cls('unit')}>{UNITS.map((u) => <option key={u.en} value={u.ar}>{rtl ? u.ar : u.en}</option>)}</select></div>
               <div><L htmlFor="product-quantity">{rtl ? 'الكمية' : 'Quantity'}</L><input id="product-quantity" type="number" value={f.quantityAvailable} onChange={(e) => set('quantityAvailable', e.target.value)} placeholder="0" className={cls('quantityAvailable')} /></div>
@@ -621,10 +621,10 @@ export default function AddProductView({ lang, onPublish, onCancel, currentCount
       {sendErr && <div role="alert" className="flex items-center gap-2 bg-error/10 border border-error/30 text-error text-sm font-medium rounded-xl px-4 py-3"><AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />{sendErr}</div>}
 
       <div className="flex items-center gap-3 pb-8">
-        <button type="submit" disabled={sending} className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-l from-primary to-secondary text-on-primary font-semibold text-sm py-3.5 rounded-xl shadow-md disabled:opacity-60 transition-all">
+        <button type="submit" disabled={sending} className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-l from-primary to-secondary text-on-primary font-semibold text-sm py-2.5 sm:py-3.5 rounded-xl shadow-md disabled:opacity-60 transition-all">
           {sending ? (<><Loader2 className="w-4 h-4 animate-spin" />{prog ? (rtl ? 'جاري الرفع...' : 'Uploading...') : (rtl ? 'جاري النشر...' : 'Publishing...')}</>) : (<><CheckCircle className="w-4 h-4" />{selectedPackage ? (rtl ? 'نشر إعلان ممول' : 'Publish Sponsored Ad') : (rtl ? 'نشر الإعلان' : 'Publish listing')}</>)}
         </button>
-        <button type="button" onClick={onCancel} className="px-6 py-3.5 rounded-xl border border-outline-variant bg-surface text-on-surface-variant font-medium text-sm hover:text-error transition-all">{rtl ? 'إلغاء' : 'Cancel'}</button>
+        <button type="button" onClick={onCancel} className="px-5 py-2.5 sm:px-6 sm:py-3.5 rounded-xl border border-outline-variant bg-surface text-on-surface-variant font-medium text-sm hover:text-error transition-all">{rtl ? 'إلغاء' : 'Cancel'}</button>
       </div>
     </form>
   );

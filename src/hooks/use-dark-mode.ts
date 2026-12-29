@@ -42,7 +42,7 @@ export function useDarkMode(): UseDarkModeResult {
     const stored = localStorage.getItem('teronk_theme');
     if (stored === 'dark') return true;
     if (stored === 'light') return false;
-    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return false;
   });
 
   // BUGFIX: broadcasting (dispatchEvent/localStorage/log) used to happen

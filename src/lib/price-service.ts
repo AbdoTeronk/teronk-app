@@ -72,7 +72,10 @@ export async function fetchMarketPrices(): Promise<{ prices: MarketPrice[]; time
   try {
     const db = getDb();
     if (db) {
-      const snap = await getDoc(doc(db, 'market_prices', 'latest'));
+      const snap = await Promise.race([
+        getDoc(doc(db, 'market_prices', 'latest')),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('price-timeout')), 4000)),
+      ]);
       if (snap.exists()) {
         const data = snap.data();
         const prices = parseMarketPrices(data.prices);

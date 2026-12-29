@@ -26,7 +26,7 @@
     var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     var root = document.documentElement;
     
-    if (stored === 'dark' || (!stored && prefersDark)) {
+    if (stored === 'dark') {
       root.classList.add('dark');
       root.setAttribute('data-theme', 'dark');
     } else {
@@ -38,11 +38,7 @@
     var darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     if (darkModeQuery.addEventListener) {
       darkModeQuery.addEventListener('change', function(e) {
-        if (!localStorage.getItem('teronk_theme')) {
-          root.classList.toggle('dark', e.matches);
-          root.classList.toggle('light', !e.matches);
-          root.setAttribute('data-theme', e.matches ? 'dark' : 'light');
-        }
+        // Keep official light theme unless user explicitly chooses dark mode.
       });
     }
   } catch (e) {

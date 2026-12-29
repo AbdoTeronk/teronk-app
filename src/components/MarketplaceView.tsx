@@ -420,7 +420,7 @@ function MarketplaceView({
   const isLoading = products.length === 0;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3 sm:space-y-6">
       {/* V21 Phase 21 — h1 anchor for the marketplace tab. Skipped-before
           this tab had no top-level heading, so screen-reader users had no
           way to jump to "what is this page". */}
@@ -432,18 +432,14 @@ function MarketplaceView({
       <div>
         <div className="flex items-stretch overflow-hidden rounded-xl border border-outline-variant/70 bg-surface shadow-sm">
           {/* شارة LIVE - محسّنة */}
-          <div className="flex items-center gap-1.5 px-2.5 sm:px-4 bg-gradient-to-r from-primary to-primary/90 text-white font-semibold text-3xs sm:text-xs shrink-0 z-10">
-            <Radio className={`w-4 h-4 ${priceMeta?.live ? 'animate-pulse' : 'opacity-60'}`} />
+          <div className="flex items-center gap-0.5 sm:gap-1.5 px-1.5 sm:px-4 bg-gradient-to-r from-primary to-primary/90 text-white font-semibold text-[9px] sm:text-xs shrink-0 z-10">
+            <Radio className={`w-2.5 h-2.5 sm:w-4 sm:h-4 ${priceMeta?.live ? 'animate-pulse' : 'opacity-60'}`} />
             <span>{isRtl ? (priceMeta?.live ? 'مباشر' : 'البورصة') : (priceMeta?.live ? 'Live' : 'Prices')}</span>
           </div>
           {/* شريط التمرير - محسّن */}
-          <div dir="ltr" className="relative flex-1 overflow-hidden py-1">
+          <div dir="ltr" className="relative flex-1 overflow-hidden py-1.5 min-h-[36px]">
             {ticker.length > 0 ? (
-              <motion.div
-                className="flex w-max py-2"
-                animate={{ x: ['0%', '-50%'] }}
-                transition={{ repeat: Infinity, duration: 44, ease: 'linear' }}
-              >
+              <div key={`ticker-${ticker.length}`} className="teronk-marquee-track py-1">
                 {[...ticker, ...ticker].map((t, i) => {
                   const up = (t.change ?? 0) > 0;
                   const flat = (t.change ?? 0) === 0;
@@ -452,7 +448,7 @@ function MarketplaceView({
                   const isOkra = t.crop.includes('بامية') || t.crop.includes('باميه') || cropLower.includes('okra');
                   const emoji = isZucchini || isOkra ? '' : getCropEmoji(t.crop);
                   return (
-                    <span key={i} className="inline-flex items-center gap-2 px-5 text-sm whitespace-nowrap border-r border-outline-variant/30 last:border-r-0">
+                    <span key={i} className="inline-flex items-center gap-1 sm:gap-2 px-2 sm:px-5 text-xs sm:text-sm whitespace-nowrap border-r border-outline-variant/30 last:border-r-0">
                       {/* إيموجي المحصول — الكوسة مالهاش إيموجي رسمي في اليونيكود
                           (كانت بتاخد ورقة 🌿 عامة)، فبنعرض شكل كوسة حقيقي
                           كـ SVG صغير بدل الإيموجي هنا. */}
@@ -471,14 +467,14 @@ function MarketplaceView({
                           <path d="M7.5 3.3c.7-.5 1.6-.6 2.3-.2-.1.8-.5 1.5-1.2 2-.7.5-1.6.6-2.3.2.1-.8.5-1.5 1.2-2Z" fill="#3a5f16" />
                         </svg>
                       ) : (
-                        <span className="text-xl" role="img" aria-label={t.crop}>{emoji}</span>
+                        <span className="text-sm sm:text-xl" role="img" aria-label={t.crop}>{emoji}</span>
                       )}
                       {/* اسم المحصول */}
-                      <span className="font-medium text-primary text-sm">{t.crop}</span>
+                      <span className="font-semibold text-primary text-xs sm:text-sm">{t.crop}</span>
                       {/* السعر المتوسط + العملة سوا في شارة واحدة - أوضح وأحسن شكلاً */}
-                      <span className="inline-flex items-baseline gap-1 bg-primary-container/40 rounded-full px-2.5 py-0.5">
-                        <span className="font-bold text-on-surface text-base tabular-nums">{t.avg}</span>
-                        <span className="text-on-surface-variant text-3xs font-semibold">{isRtl ? 'ج.م/كجم' : 'EGP/kg'}</span>
+                      <span className="inline-flex items-baseline gap-1 bg-primary-container/40 rounded-full px-1.5 sm:px-2.5 py-0.5">
+                        <span className="font-bold text-on-surface text-xs sm:text-base tabular-nums">{t.avg}</span>
+                        <span className="text-on-surface-variant text-[9px] sm:text-3xs font-medium opacity-80">{isRtl ? 'ج.م/كجم' : 'EGP/kg'}</span>
                       </span>
                       {/* نسبة التغيير + أيقونة - محسّنة بشكل كبير */}
                       {!flat && (
@@ -502,15 +498,15 @@ function MarketplaceView({
                     </span>
                   );
                 })}
-              </motion.div>
+              </div>
             ) : (
               <div className="py-3 px-4 text-sm text-on-surface-variant flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
                 {isRtl ? 'جاري تحميل الأسعار...' : 'Loading prices...'}
               </div>
             )}
-            <div className="absolute inset-y-0 left-0 w-14 bg-gradient-to-r from-surface to-transparent pointer-events-none" />
-            <div className="absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-surface to-transparent pointer-events-none" />
+            <div className="absolute inset-y-0 left-0 w-4 sm:w-14 bg-gradient-to-r from-surface to-transparent pointer-events-none" />
+            <div className="absolute inset-y-0 right-0 w-4 sm:w-14 bg-gradient-to-l from-surface to-transparent pointer-events-none" />
           </div>
         </div>
         {/* V54.1 — was toggling flex-row / flex-row-reverse by language on
@@ -521,14 +517,14 @@ function MarketplaceView({
             never flips), pinned the Up/Down legend to the wrong side in
             RTL. Dropped the reversal and switched to the logical `ms-auto`
             so this follows text direction automatically in both languages. */}
-        <div className="flex items-center gap-3 mt-2 px-2 text-xs text-on-surface-variant">
-          <span className="font-bold text-primary">📊 {isRtl ? 'الأسعار من سوق العبور' : 'Abour Market Prices'}</span>
-          {priceMeta && priceMeta.time > 0 && <span className="opacity-75">· {isRtl ? 'آخر تحديث' : 'Updated'}: {timeAgo(priceMeta.time, isRtl)}</span>}
+        <div className="flex items-center gap-2 mt-1.5 px-1.5 text-3xs sm:text-xs text-on-surface-variant whitespace-nowrap overflow-x-auto hide-scroll">
+          <span className="font-bold text-primary">📊 {isRtl ? <><span className="hidden sm:inline">الأسعار من </span>سوق العبور</> : <><span className="hidden sm:inline">Abour Market </span>Prices</>}</span>
+          {priceMeta && priceMeta.time > 0 && <span className="opacity-75">· <span className="hidden sm:inline">{isRtl ? 'آخر تحديث: ' : 'Updated: '}</span>{timeAgo(priceMeta.time, isRtl)}</span>}
           <span className="flex items-center gap-2 ms-auto">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-3xs font-medium text-primary">
+            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-3xs font-semibold text-primary shrink-0">
               <TrendingUp className="w-3.5 h-3.5" /> {isRtl ? 'ارتفع ↑' : 'Up ↑'}
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-3xs font-medium text-error">
+            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-3xs font-semibold text-error shrink-0">
               <TrendingDown className="w-3.5 h-3.5" /> {isRtl ? 'انخفض ↓' : 'Down ↓'}
             </span>
           </span>
@@ -618,7 +614,7 @@ function MarketplaceView({
 
       {/* ===== بحث الإعلانات (السوق) ===== */}
       <section>
-        <div className="flex items-end justify-between mb-4">
+        <div className="flex items-end justify-between mb-2 sm:mb-4">
           <h2 className="font-display text-2xl font-extrabold text-on-surface">
             {isRtl ? 'أحدث الإعلانات' : 'Latest Listings'}
           </h2>
@@ -631,7 +627,7 @@ function MarketplaceView({
           </span>
         </div>
 
-        <div className="space-y-4 mb-5">
+        <div className="space-y-2 sm:space-y-4 mb-2.5 sm:mb-5">
           <div className="flex items-center gap-2 w-full md:w-auto">
             <div className="relative flex-1 md:w-96">
               <Search className={`absolute top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant ${isRtl ? 'right-3.5' : 'left-3.5'}`} />
@@ -696,7 +692,7 @@ function MarketplaceView({
                 : <MapPin className="w-4 h-4" aria-hidden="true" />}
               <span className="hidden sm:inline">{t('search.useLocation')}</span>
               {geoActive && (
-                <span className="text-3xs opacity-80">· {geoRadiusKm}km</span>
+                <span className="text-3xs opacity-80">· {geoRadiusKm} {isRtl ? "كم" : "km"}</span>
               )}
             </button>
             {geoActive && (
@@ -707,7 +703,7 @@ function MarketplaceView({
                 className="bg-surface border border-outline-variant rounded-full px-3 py-2 text-xs font-medium text-on-surface-variant shrink-0 outline-none focus:border-secondary focus:ring-4 focus:ring-secondary/15"
               >
                 {[10, 25, 50, 100, 250].map(km => (
-                  <option key={km} value={km}>{km} km</option>
+                  <option key={km} value={km}>{km} {isRtl ? "كم" : "km"}</option>
                 ))}
               </select>
             )}
@@ -717,7 +713,7 @@ function MarketplaceView({
               is unavailable / timed out). Surfaced via the i18n
               `search.locationDenied` string from useUserLocation. */}
           {geoActive && locationError && (
-            <p className="text-xs font-medium text-error -mt-2">{locationError}</p>
+            <p className="text-3xs sm:text-xs font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant/50 rounded-xl px-3 py-1.5 -mt-1">{isRtl ? "يمكنك اختيار المحافظة من الفلاتر أدناه بدل تحديد الموقع التلقائي." : locationError}</p>
           )}
 
           <AnimatePresence>
@@ -728,7 +724,7 @@ function MarketplaceView({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   onClick={() => setShowFilters(false)}
-                  className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[115] sm:hidden"
+                  className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[125] sm:hidden"
                   aria-hidden="true"
                 />
                 <motion.div
@@ -736,7 +732,7 @@ function MarketplaceView({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 24 }}
                   transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                  className="fixed inset-x-0 bottom-0 z-[120] max-h-[82dvh] overflow-y-auto overscroll-contain sm:static sm:z-auto sm:max-h-none sm:overflow-visible"
+                  className="fixed inset-x-0 bottom-0 z-[130] max-h-[82dvh] overflow-y-auto overscroll-contain sm:static sm:z-auto sm:max-h-none sm:overflow-visible"
                 >
                   <div className="bg-surface sm:bg-surface-container-low border-t sm:border border-outline-variant/70 rounded-t-3xl sm:rounded-2xl p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-4 space-y-3.5 shadow-2xl sm:shadow-none">
                     <div className="flex items-center justify-between sm:hidden pb-1">
@@ -826,15 +822,25 @@ function MarketplaceView({
                     </div>
                   </div>
 
-                  {activeFilterCount > 0 && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    {activeFilterCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="flex items-center gap-1 text-xs font-medium text-on-surface-variant hover:text-primary transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        {isRtl ? 'إعادة تعيين' : 'Reset'}
+                      </button>
+                    ) : <span />}
                     <button
-                      onClick={resetFilters}
-                      className="flex items-center gap-1 text-xs font-medium text-on-surface-variant hover:text-primary transition-colors"
+                      type="button"
+                      onClick={() => setShowFilters(false)}
+                      className="sm:hidden px-5 py-2 bg-primary text-on-primary rounded-full text-xs font-semibold active:scale-95 transition-transform"
                     >
-                      <X className="w-3.5 h-3.5" />
-                      {isRtl ? 'إعادة تعيين الفلاتر' : 'Reset filters'}
+                      {isRtl ? 'تطبيق الفلاتر' : 'Apply filters'}
                     </button>
-                  )}
+                  </div>
                 </div>
               </motion.div>
               </>
@@ -926,7 +932,7 @@ function MarketplaceView({
         {(usingServer || usingGeo) && !isLoading && displayed.length > 0 && (
           <p className="text-xs font-medium text-on-surface-variant mb-3">
             {t('search.serverResults')}
-            {usingGeo && userPosition ? ` · ${geoRadiusKm} km` : ''}
+            {usingGeo && userPosition ? ` · ${geoRadiusKm} ${isRtl ? 'كم' : 'km'}` : ''}
           </p>
         )}
 
@@ -944,7 +950,7 @@ function MarketplaceView({
             ))}
           </div>
         ) : displayed.length === 0 ? (
-          <div className="text-center py-20">
+          <div className="text-center py-10 px-4 bg-surface rounded-2xl border border-outline-variant/50 shadow-xs my-2">
             <div className="text-5xl mb-3">🌱</div>
             <p className="font-bold text-on-surface-variant">
               {/* V23-FRONTEND-SEARCH-GEO: when server/geo search returned 0

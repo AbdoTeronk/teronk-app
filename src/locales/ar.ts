@@ -151,7 +151,7 @@ export const ar: Record<string, string> = {
   'vip.perMonth': 'ج.م / شهر',
   'vip.cta': 'اعرض الآن',
   'vip.badge': 'الأعلى طلباً للشركات',
-  'app.loading': 'جاري تحميل سوق تيرونك الزراعي...',
+  'app.loading': 'جاري التحميل...',
   'app.standaloneActive': 'تطبيق تيرونك الذكي نشط',
   'app.browserView': 'العودة لوضع المتصفح',
   'app.installReady': 'تطبيق تيرونك الذكي (Teronk App) جاهز للتثبيت والتشغيل المستقل!',

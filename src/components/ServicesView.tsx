@@ -116,10 +116,10 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
       {/* Welcome & Sector Filter Section */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h2 className="font-sans font-extrabold text-2xl text-primary mb-1">
+          <h2 className="font-sans font-extrabold text-lg sm:text-2xl text-primary mb-0.5 sm:mb-1">
             {isRtl ? "مركز الخدمات والشركات الزراعية" : "Agricultural Services Hub"}
           </h2>
-          <p className="text-sm text-on-surface-variant">
+          <p className="text-[11px] sm:text-sm text-on-surface-variant line-clamp-1 sm:line-clamp-none">
             {isRtl 
               ? "كل ما يحتاجه المزارع والتاجر: تغليف، تبريد، تصدير، تأجير معدات، مطلوب للشراء، مهندسين زراعيين، عمالة حصاد، ومستلزمات." 
               : "Connect with the largest packing houses, export cold chains, and agronomic hubs."
@@ -148,24 +148,24 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
         <h3 className="font-sans font-bold text-base text-primary">
           {isRtl ? "قطاعات الخدمات" : "Service Sectors"}
         </h3>
-        <div className="flex overflow-x-auto hide-scroll snap-x snap-mandatory gap-2.5 pb-1 -mx-1 px-1 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:gap-3 md:overflow-visible">
+        <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 sm:gap-3">
           {sectors.map(sector => (
             <button
               key={sector.id}
               onClick={() => setSelectedSector(sector.id)}
-              className={`shrink-0 min-w-[78px] md:min-w-0 snap-start p-1.5 md:p-4 rounded-xl md:rounded-2xl flex flex-col items-center justify-center gap-1 md:gap-2 border text-center transition-all active:scale-95 duration-100 cursor-pointer ${
+              className={`p-1.5 sm:p-3 rounded-xl flex flex-col items-center justify-center gap-0.5 sm:gap-1.5 border text-center transition-all active:scale-95 duration-100 cursor-pointer ${
                 selectedSector === sector.id
                   ? 'bg-primary-container text-on-primary-container border-primary ring-2 ring-primary-container/20'
                   : 'bg-[var(--color-surface-container-lowest)] border-outline-variant/30 text-on-surface hover:border-primary/50'
               }`}
             >
-              <div className="w-7 h-7 md:w-10 md:h-10 rounded-full bg-surface-container-low flex items-center justify-center text-base md:text-xl">
+              <div className="w-6 h-6 sm:w-9 sm:h-9 rounded-full bg-surface-container-low flex items-center justify-center text-sm sm:text-lg">
                 <span>{sector.icon}</span>
               </div>
-              <span className="text-3xs md:text-xs font-semibold leading-tight line-clamp-1">
+              <span className="text-[9.5px] sm:text-xs font-semibold leading-tight line-clamp-1">
                 {isRtl ? sector.label : sector.labelEn}
               </span>
-              <span className="text-3xs font-bold px-1.5 md:px-2 py-0 md:py-0.5 rounded-full bg-surface-container text-on-surface-variant">
+              <span className="text-[9px] sm:text-3xs font-bold px-1.5 rounded-full bg-surface-container text-on-surface-variant leading-tight">
                 {sectorCounts[sector.id] ?? 0}
               </span>
             </button>
@@ -202,15 +202,15 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
           )}
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-3 sm:space-y-5">
           {filteredServices.map(service => (
             <div
               key={service.id}
               {...clickableProps(() => { if (service.product && onProductSelect) onProductSelect(service.product); })}
-              className={`flex flex-col md:flex-row bg-[var(--color-surface-container-lowest)] rounded-xl overflow-hidden shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 border border-outline-variant/70 group ${service.product ? 'cursor-pointer' : ''}`}
+              className={`flex flex-col md:flex-row bg-[var(--color-surface-container-lowest)] rounded-2xl overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 border border-outline-variant/60 group ${service.product ? 'cursor-pointer' : ''}`}
             >
               {/* Cover Image Container - محسّن */}
-              <div className="w-full md:w-72 h-56 md:h-auto relative bg-gradient-to-br from-primary-container via-surface-container-low to-tertiary-container overflow-hidden border-b md:border-b-0 md:border-l border-outline-variant/70 shadow-inner">
+              <div className="w-full md:w-72 h-32 sm:h-44 md:h-auto relative bg-gradient-to-br from-primary-container via-surface-container-low to-tertiary-container overflow-hidden border-b md:border-b-0 md:border-l border-outline-variant/70 shadow-inner">
                 {service.imageUrl ? (
                   <>
                     {/* V-fix: many provider photos here are square product/stock
@@ -280,7 +280,7 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
               </div>
 
               {/* Service details */}
-              <div className="p-3.5 sm:p-3.5 sm:p-6 flex-1 flex flex-col justify-between">
+              <div className="p-3.5 sm:p-3 sm:p-5 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex justify-between items-start mb-2">
                     <div>
@@ -316,15 +316,15 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
                     </div>
                   </div>
 
-                  <p className="text-xs md:text-sm text-on-surface-variant leading-relaxed mb-4 line-clamp-3">
+                  <p className="text-xs md:text-sm text-on-surface-variant leading-snug sm:leading-relaxed mb-2 sm:mb-4 line-clamp-1 sm:line-clamp-2">
                     {isRtl ? service.description : service.descriptionEn}
                   </p>
 
                   {/* Specs labels */}
                   {service.specs && service.specs.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2 mb-4">
+                    <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mb-2 sm:mb-4">
                       {service.specs.map((spec, sidx) => (
-                        <div key={sidx} className="p-2 rounded-lg bg-surface-container-low text-3xs md:text-xs">
+                        <div key={sidx} className="px-2 py-1.5 sm:p-2 rounded-lg bg-surface-container-low text-3xs md:text-xs">
                           <span className="text-outline block mb-0.5">
                             {isRtl ? spec.label : spec.labelEn}
                           </span>
@@ -337,9 +337,9 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
                   )}
 
                   {/* Tag pills */}
-                  <div className="flex flex-wrap gap-1.5 mb-6">
+                  <div className="flex flex-wrap gap-1 sm:gap-1.5 mb-2.5 sm:mb-5">
                     {(isRtl ? service.tags : service.tagsEn).map((tag, tidx) => (
-                      <span key={tidx} className="px-2.5 py-1 bg-surface-container border border-outline-variant/35 rounded-lg text-3xs font-semibold text-on-surface-variant">
+                      <span key={tidx} className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-surface-container border border-outline-variant/35 rounded-md sm:rounded-lg text-3xs font-semibold text-on-surface-variant">
                         {tag}
                       </span>
                     ))}
@@ -349,7 +349,7 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
                 <div className="flex gap-3">
                   <button
                     onClick={e => { e.stopPropagation(); handleCommunicate(service.id); }}
-                    className="flex-1 h-11 bg-primary hover:bg-primary-container text-white rounded-xl text-xs font-medium flex items-center justify-center gap-2 active:scale-95 transition-all duration-100 cursor-pointer"
+                    className="flex-1 h-9 sm:h-11 bg-primary hover:bg-primary-container text-white rounded-xl text-xs font-medium flex items-center justify-center gap-2 active:scale-95 transition-all duration-100 cursor-pointer"
                   >
                     {contactedId === service.id ? (
                       <>
@@ -366,7 +366,7 @@ function ServicesView({ lang, services, products = [], onAddServiceClick, onProd
                   <a
                     href={`tel:${service.phone}`}
                     onClick={e => e.stopPropagation()}
-                    className="w-11 h-11 border border-outline hover:bg-surface-container-low text-outline rounded-xl flex items-center justify-center active:scale-95 transition-all duration-100"
+                    className="w-9 h-9 sm:w-11 sm:h-11 border border-outline hover:bg-surface-container-low text-outline rounded-xl flex items-center justify-center active:scale-95 transition-all duration-100"
                     title={isRtl ? "اتصال" : "Call"}
                   >
                     <Phone className="w-4 h-4 text-primary" />

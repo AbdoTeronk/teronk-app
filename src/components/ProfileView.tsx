@@ -686,7 +686,7 @@ onDeleteProduct,
                     </h4>
                     <div className="flex items-baseline gap-1 mt-1 justify-start">
                       <span className="text-lg font-bold text-on-surface">{pkg.price}</span>
-                      <span className="text-3xs text-outline font-medium">{isRtl ? "جنيه مصري" : "EGP"}</span>
+                      <span className="text-3xs text-outline font-medium">{isRtl ? "ج.م" : "EGP"}</span>
                     </div>
                   </div>
 

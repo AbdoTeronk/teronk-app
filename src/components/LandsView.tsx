@@ -163,9 +163,9 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
   );
 
   return (
-    <div className="space-y-6 pb-24" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="space-y-3 sm:space-y-6 pb-24" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* Header Banner */}
-      <div className="relative overflow-hidden bg-primary-dark rounded-b-2xl sm:rounded-b-3xl pt-7 pb-6 px-4 sm:pt-16 sm:pb-12 sm:px-6">
+      <div className="relative overflow-hidden bg-primary-dark mt-2 rounded-2xl sm:rounded-3xl pt-6 pb-5 px-4 sm:pt-14 sm:pb-10 sm:px-6">
         {/* Land field hero photo — bundled local JPG asset (kept under the
             img-src 'self' CSP directive, no external host). Source photo is
             portrait-oriented, so `bg-position` is biased toward the lower
@@ -236,7 +236,7 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
               {...clickableProps(() => { if (land.product && onProductSelect) onProductSelect(land.product); })}
               className="bg-[var(--color-surface-container-lowest)] rounded-xl overflow-hidden border border-outline-variant/70 shadow-sm hover:shadow-xl transition-all duration-300 group cursor-pointer flex flex-col">
               {/* Image Container */}
-              <div className="relative h-52 overflow-hidden bg-gradient-to-br from-primary-container via-surface-container-low to-tertiary-container rounded-t-xl border-b border-outline-variant/70 shadow-inner">
+              <div className="relative h-28 sm:h-48 overflow-hidden bg-gradient-to-br from-[#e2f2e5] via-[#cde8d3] to-[#b5dbbe] rounded-t-xl border-b border-outline-variant/70 shadow-inner">
                 <OptimizedImage
                   src={land.image}
                   alt={isRtl ? land.titleAr : land.titleEn}
@@ -269,8 +269,8 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
                   </button>
                   );
                 })()}
-                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-                  <h3 className="text-white font-bold text-lg line-clamp-1">{isRtl ? land.titleAr : land.titleEn}</h3>
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/75 to-transparent p-2.5 sm:p-4">
+                  <h3 className="text-white font-bold text-sm sm:text-lg line-clamp-1">{isRtl ? land.titleAr : land.titleEn}</h3>
                   <div className="flex items-center gap-1.5 text-outline-variant mt-1">
                     <MapPin className="w-3.5 h-3.5" />
                     <span className="text-xs font-medium">{isRtl ? land.locationAr : land.locationEn}</span>
@@ -279,40 +279,40 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
               </div>
 
               {/* Content Details */}
-              <div className="p-5 flex-1 flex flex-col">
-                <div className="flex items-center justify-between mb-4 pb-4 border-b border-outline-variant/50">
+              <div className="p-3 sm:p-5 flex-1 flex flex-col">
+                <div className="flex items-center justify-between gap-2 mb-2.5 pb-2.5 sm:mb-4 sm:pb-4 border-b border-outline-variant/50">
                   <div className="flex items-center gap-2">
-                    <div className="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center text-primary">
-                      <DollarSign className="w-5 h-5" />
+                    <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-primary-container shrink-0 flex items-center justify-center text-primary">
+                      <DollarSign className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     </div>
                     <div>
                       <p className="text-3xs text-outline font-medium uppercase">{isRtl ? 'السعر المطلوب' : 'Asking Price'}</p>
-                      <p className="text-primary-dark font-bold text-lg">{land.price}</p>
+                      <p className="text-primary-dark font-bold text-sm sm:text-lg whitespace-nowrap">{land.price}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 text-right">
                     <div>
                       <p className="text-3xs text-outline font-medium uppercase">{isRtl ? 'المساحة' : 'Area'}</p>
-                      <p className="text-on-surface font-bold text-lg">{land.area}</p>
+                      <p className="text-on-surface font-bold text-sm sm:text-lg whitespace-nowrap">{land.area}</p>
                     </div>
-                    <div className="w-10 h-10 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant">
-                      <Maximize className="w-5 h-5" />
+                    <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-surface-container-low shrink-0 flex items-center justify-center text-on-surface-variant">
+                      <Maximize className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2 mb-6">
+                <div className="flex flex-wrap gap-1 sm:gap-1.5 mb-2.5 sm:mb-5">
                   {land.features.map((feature, idx) => (
-                    <span key={idx} className="bg-surface-container-low text-on-surface-variant border border-outline-variant/50 px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1">
+                    <span key={idx} className="bg-surface-container-low text-on-surface-variant border border-outline-variant/50 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg text-3xs sm:text-xs font-semibold flex items-center gap-1">
                       <CheckCircle className="w-3 h-3 text-primary" />
                       {feature}
                     </span>
                   ))}
                 </div>
 
-                <div className="mt-auto flex items-center justify-between gap-4">
+                <div className="mt-auto flex items-center justify-between gap-2 sm:gap-4">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-surface-container overflow-hidden">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-surface-container overflow-hidden shrink-0">
                       <div className="w-full h-full bg-surface-container-high flex items-center justify-center">
                         <span className="text-xs font-medium text-outline">{land.owner.charAt(0)}</span>
                       </div>
@@ -324,13 +324,13 @@ export default function LandsView({ lang, currentCountry, products = [], onProdu
                       href={`tel:${land.phone}`}
                       onClick={(e) => e.stopPropagation()}
                       aria-label="تواصل مع صاحب الأرض"
-                      className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5"
+                      className="bg-primary hover:bg-primary-dark text-white px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0"
                     >
                       <Phone className="w-3.5 h-3.5" />
                       {isRtl ? 'تواصل' : 'Contact'}
                     </a>
                   ) : (
-                    <button aria-label="تواصل مع صاحب الأرض" className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5">
+                    <button aria-label="تواصل مع صاحب الأرض" className="bg-primary hover:bg-primary-dark text-white px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0">
                       <Phone className="w-3.5 h-3.5" />
                       {isRtl ? 'تواصل' : 'Contact'}
                     </button>

@@ -31,7 +31,7 @@ interface Props {
   height?: string;
 }
 
-export default function MapPicker({ lang, lat, lng, onSelect, readonly = false, height = 'h-72' }: Props) {
+export default function MapPicker({ lang, lat, lng, onSelect, readonly = false, height = 'h-44 sm:h-72' }: Props) {
   const isRtl = lang === 'ar';
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -56,7 +56,7 @@ export default function MapPicker({ lang, lat, lng, onSelect, readonly = false, 
     const initLng = lng ?? 30.8025;
     const initZoom = lat != null && lng != null ? 14 : 6;
 
-    const map = L.map(mapEl.current).setView([initLat, initLng], initZoom);
+    const map = L.map(mapEl.current, { maxBounds: [[21.8, 24.5], [31.9, 37.2]], maxBoundsViscosity: 1.0, minZoom: 5 }).setView([initLat, initLng], initZoom);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
       maxZoom: 19,

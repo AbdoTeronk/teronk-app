@@ -48,6 +48,13 @@ import { useRecaptchaAction } from '../lib/recaptcha-enterprise';
 import type { UserData } from '../types';
 
 import { createLogger } from '../lib/logger';
+
+// TERONK_IN_APP_BROWSER_GUARD
+const isInAppBrowser = (): boolean => {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|Snapchat|TikTok|BytedanceWebview|Twitter|MicroMessenger/i.test(ua);
+};
 const log = createLogger('TeronkLogin');
 
 const RECAPTCHA_CONTAINER_ID = 'teronk-phone-recaptcha-container';
@@ -142,6 +149,8 @@ export default function TeronkLogin({ lang, onLogin, onClose, canSkip = false }:
   const [mfaCode, setMfaCode] = useState('');
 
   const [error, setError] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
+  const inAppBrowser = isInAppBrowser();
   const [isLoading, setIsLoading] = useState(false);
   const [timer, setTimer] = useState(59);
 
@@ -453,6 +462,15 @@ export default function TeronkLogin({ lang, onLogin, onClose, canSkip = false }:
    * 3️⃣ Google Sign In Handler
    */
   const handleGoogleSignIn = async () => {
+    // TERONK_BLOCK_IN_APP_GOOGLE
+    if (inAppBrowser) {
+      setError(
+        isRtl
+          ? 'الدخول بحساب Google لا يعمل داخل متصفح واتساب/فيسبوك. اضغط "نسخ الرابط" وافتحه في Safari أو Chrome، أو سجّل بالبريد الإلكتروني.'
+          : 'Google Sign-In does not work inside WhatsApp/Facebook browsers. Copy the link and open it in Safari or Chrome, or use email login.'
+      );
+      return;
+    }
     setError('');
     setIsLoading(true);
 
@@ -599,8 +617,8 @@ export default function TeronkLogin({ lang, onLogin, onClose, canSkip = false }:
             </button>
           )}
 
-          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-primary flex items-center justify-center mx-auto shadow-glow">
-            <TeronkLogo size={40} className="text-on-primary" variant="solid" />
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#0f5c2e] p-0.5 overflow-hidden mx-auto shadow-md">
+            <img src="/icons/icon-192.png" alt="تيرونك" className="w-full h-full object-contain rounded-[14px]" />
           </div>
 
           <div className="space-y-1">
@@ -631,6 +649,44 @@ export default function TeronkLogin({ lang, onLogin, onClose, canSkip = false }:
           {/* SCREEN 1: Method Selection (Main Sign In Options) */}
           {method === 'select' && (
             <div className="space-y-3">
+              {/* TERONK_IN_APP_BANNER */}
+              {inAppBrowser && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/40 p-3 text-right space-y-2">
+                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200 leading-relaxed">
+                    {isRtl
+                      ? 'أنت فاتح التطبيق من داخل واتساب أو فيسبوك — الدخول بحساب Google يرجّعك للرئيسية هنا.'
+                      : 'Opened inside WhatsApp/Facebook — Google Sign-In loops here.'}
+                  </p>
+                  <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                    {isRtl
+                      ? 'انسخ الرابط وافتحه في متصفح Safari (آيفون) أو Chrome (أندرويد)، أو استخدم الدخول بالبريد الإلكتروني.'
+                      : 'Copy the link and open it in Safari or Chrome, or use email sign-in.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const url = typeof window !== 'undefined' ? window.location.origin : 'https://teronk.web.app';
+                      try {
+                        await navigator.clipboard.writeText(url);
+                      } catch {
+                        const ta = document.createElement('textarea');
+                        ta.value = url;
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(ta);
+                      }
+                      setCopiedLink(true);
+                      setTimeout(() => setCopiedLink(false), 2500);
+                    }}
+                    className="w-full py-2 rounded-lg bg-[#0f5c2e] text-white text-xs font-bold active:scale-[.98] transition-transform"
+                  >
+                    {copiedLink
+                      ? (isRtl ? 'تم نسخ الرابط ✓ افتحه في Safari/Chrome' : 'Link copied ✓ Open in Safari/Chrome')
+                      : (isRtl ? 'نسخ الرابط وفتحه في المتصفح' : 'Copy link to open in browser')}
+                  </button>
+                </div>
+              )}
               <p className="text-center text-xs text-on-surface-variant font-medium mb-3 leading-relaxed">
                 {isRtl 
                   ? "اختر طريقة تسجيل الدخول المناسبة لك:" 
@@ -651,7 +707,7 @@ export default function TeronkLogin({ lang, onLogin, onClose, canSkip = false }:
                     <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
                   </svg>
-                  <span className="text-xs md:text-sm">{isRtl ? "متابعة بضغطة زر عبر حساب Google" : "Continue with Google"}</span>
+                  <span className="text-xs md:text-sm">{isRtl ? "متابعة بحساب Google" : "Continue with Google"}</span>
                 </div>
                 <span className="text-3xs bg-primary-container text-on-primary-container px-2 py-0.5 rounded-full font-semibold">{isRtl ? "الأسرع" : "Fastest"}</span>
               </button>
@@ -683,7 +739,7 @@ export default function TeronkLogin({ lang, onLogin, onClose, canSkip = false }:
               >
                 <div className="flex items-center gap-2.5">
                   <Mail className="w-5 h-5 flex-shrink-0 text-secondary-light" />
-                  <span className="text-xs md:text-sm">{isRtl ? "تسجيل الدخول بالبريد الإلكتروني وكلمة المرور" : "Sign in with Email & Password"}</span>
+                  <span className="text-xs md:text-sm">{isRtl ? "الدخول بالبريد الإلكتروني" : "Sign in with Email & Password"}</span>
                 </div>
                 <LogIn className="w-4 h-4 text-outline-variant" />
               </button>

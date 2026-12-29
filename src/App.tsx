@@ -125,7 +125,7 @@ function LoadingSplash() {
       <div className="relative">
         <div className="absolute inset-0 bg-primary-container/60 blur-3xl rounded-full scale-150 animate-pulse" />
         <div className="relative w-24 h-24 rounded-xl bg-primary-container flex items-center justify-center shadow-xl">
-          <TeronkLogo size={56} className="text-primary" />
+          <img src="/icons/icon-192.png" alt="تيرونك" width="64" height="64" className="rounded-2xl shadow-md" />
         </div>
       </div>
       <div className="text-center">
@@ -612,7 +612,7 @@ export default function App() {
       <Header activeTab={activeTab} setActiveTab={navigateTo} onProfileClick={() => navigateTo('profile')} currentUser={currentUser} onCommunityClick={() => setShowCommunityQA(true)} showToast={showToast} />
 
       <main id="main-content" className="flex-grow max-w-7xl mx-auto px-2.5 sm:px-4 py-3 sm:py-6 md:px-8 pb-24 sm:pb-32 w-full">
-        {renderViews()}
+        <div key={activeTab} className="animate-tab-in">{renderViews()}</div>
       </main>
 
       <BottomNav activeTab={activeTab === 'product_details' || activeTab === 'seller_store' ? 'market' : activeTab} setActiveTab={navigateTo} onAddListingClick={handleAddListingClick} />

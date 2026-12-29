@@ -255,8 +255,8 @@ function Header({
         {...clickableProps(() => setActiveTab('market'))}
         id="header-brand"
       >
-        <div className="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center text-primary transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
-          <TeronkLogo size={28} className="text-primary" />
+        <div className="w-9 h-9 rounded-xl bg-[#0f5c2e] p-0.5 overflow-hidden shadow-xs shrink-0 transition-transform duration-300 group-hover:scale-105">
+          <img src="/icons/icon-192.png" alt="تيرونك" width="36" height="36" className="w-full h-full object-contain rounded-[10px]" />
         </div>
         <div className="flex flex-col justify-center">
           <h1 className="font-sans font-extrabold text-lg md:text-xl text-primary tracking-tight leading-none">
